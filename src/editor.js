@@ -318,7 +318,13 @@
   inspector.addEventListener('change',e=>{
     if (!e.target.dataset.prop) return;
     edit(e); endEdit();
-    if (['width','height','w','h','x','y','parent'].includes(e.target.dataset.prop)) {
+    if (e.target.dataset.prop==='parent') {
+      const refocus=document.activeElement===e.target;
+      properties();
+      if (refocus) inspector.querySelector('[data-prop="parent"]')?.focus({preventScroll:true});
+      return;
+    }
+    if (['width','height','w','h','x','y'].includes(e.target.dataset.prop)) {
       const n=current();
       if(n) {
         for(const [key,max] of Object.entries({w:doc().width-n.x,h:doc().height-n.y,x:doc().width-n.w,y:doc().height-n.h})) {
@@ -622,6 +628,11 @@
     else if(d.hide) toggleFlag(d.hide,'hidden');
     else if(d.sample) {dialog.close();swapDocument(P.samples[d.sample]());}
     else if(d.material) change((doc,n)=>{Object.assign(n,P.materials[d.material]);});
+    else if(d.place && !preview && inspector.contains(el)) {
+      const refocus=el.matches(':focus-visible');
+      change(doc=>P.alignLayer(doc,selected,d.place));
+      if (refocus) inspector.querySelector('[data-place="'+d.place+'"]')?.focus({preventScroll:true});
+    }
     else if(d.align) change((doc,n)=>{n.align=d.align;});
     else if(d.bg) change(doc=>{doc.background=d.bg;});
     else if(d.format) {setFormat(d.format);if(prefs.remember)updateSetting('format',d.format);}

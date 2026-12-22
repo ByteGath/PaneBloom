@@ -175,6 +175,8 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
     await page.click('[data-pick="title"]');
     const literal='Mix <b> & {1} </script>';
     await fill(page,prop('text'),literal);
+    await page.click('[data-place="right"]');
+    await page.click('[data-place="top"]');
     const saved=await download(page,'.actions [data-do=save]','roundtrip.json');
     assert.match(saved.suggested,/\.panebloom\.json$/);
     await page.click('#file-button');await page.click('[data-do=blank]');
@@ -188,7 +190,10 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
       const f=await download(page,'[data-do=download]','export.'+extension);
       assert.ok(f.suggested.endsWith('.'+extension));
       assert.equal(await page.locator('#source').textContent(),f.body);
-      if(kind==='wpf'||kind==='avalonia') assert.match(f.body,/<Slider /);
+      if(kind==='wpf'||kind==='avalonia') {
+        assert.match(f.body,/<Slider /);
+        assert.ok(f.body.includes('Canvas.Left="226" Canvas.Top="70" Width="328" Height="38"'));
+      }
       docs[kind]=f;
     }
     const entry=`import React from 'react';
@@ -202,6 +207,10 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
       await page.goto(pathToFileURL(key==='html'?docs.html.dest:path.join(tmp,'react.html')).href);
       await page.waitForSelector('.pb-scene .pb-btn');
       await page.waitForSelector('.pb-panel canvas[data-drawn]');
+      const board=await page.locator('.pb-scene').boundingBox();
+      const title=await page.locator('[data-pb-id="title"]').boundingBox();
+      assert.equal(Math.round((title.x-board.x)*720/board.width),226);
+      assert.equal(Math.round((title.y-board.y)*536/board.height),70);
       const hasLens=await page.locator('.pb-panel canvas').first().evaluate(canvas=>{
         const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
         return pixels.some((v,i)=>i%4===3 && v>0);
@@ -225,6 +234,10 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
     await page.click('[data-do="left"]');
     await page.click('[data-pick="record"]');
     await page.click('[data-do="right"]');
+    const alignment=page.locator('#inspector .placement');
+    assert.ok(await alignment.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await alignment.locator('[data-place=left]').click();
+    assert.equal((await get(page,'record')).x,166);
     await fill(page,prop('text'),'Capture');
     assert.equal((await get(page,'record')).text,'Capture');
     await page.click('#shade',{position:{x:15,y:250}});
@@ -232,5 +245,103 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
     assert.equal(await page.locator('#dialog').evaluate(n=>n.scrollWidth<=n.clientWidth),true);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#dialog').isVisible(),false);
+  });
+  await t.test('changing parent immediately updates the placement controls',async t=>{
+    const page=await pageFor(t,browser);
+    const parent=page.locator(prop('parent'));
+    const right=page.locator('[data-place="right"]');
+    await page.click('[data-pick="title"]');
+    await parent.focus();
+    await parent.selectOption('');
+    assert.equal(await right.getAttribute('aria-label'),'Align right within artboard');
+    assert.ok(await parent.evaluate(el=>el===document.activeElement));
+    await right.click();
+    assert.equal((await get(page,'title')).x,392);
+    await parent.selectOption('panel');
+    assert.equal(await right.getAttribute('aria-label'),'Align right within panel');
+    await right.focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await right.evaluate(el=>el===document.activeElement));
+    assert.equal((await get(page,'title')).x,226);
+    await page.click('[data-hide="panel"]');
+    assert.equal(await right.count(),0);
+    await parent.selectOption('');
+    assert.equal(await right.getAttribute('title'),'Align right within artboard');
+    assert.equal(await page.locator(layer('title')).isVisible(),true);
+  });
+
+  await t.test('layer placement aligns panel groups and children without drift',async t=>{
+    const page=await pageFor(t,browser);
+    const place=edge=>'#inspector [data-place="'+edge+'"]';
+    await page.click('[data-pick="panel"]');
+    for (const edge of ['left','center','right','top','middle','bottom']) {
+      assert.equal(await page.locator(place(edge)).isEnabled(),true);
+    }
+    await page.click(place('left'));
+    assert.equal((await get(page,'panel')).x,0);
+    assert.equal((await get(page,'panel')).y,70);
+    assert.equal((await get(page,'game')).x,30);
+    assert.equal((await get(page,'title')).x,30);
+    await page.click(place('left'));
+    assert.equal((await get(page,'panel')).x,0);
+    assert.equal((await get(page,'game')).x,30);
+    await page.click('#undo');
+    assert.equal((await get(page,'panel')).x,166);
+    assert.equal((await get(page,'game')).x,196);
+    await page.click('#redo');
+    assert.equal((await get(page,'panel')).x,0);
+    assert.equal((await get(page,'game')).x,30);
+
+    await page.click('[data-pick="title"]');
+    await fill(page,prop('w'),207);
+    assert.equal((await get(page,'title')).w,207);
+    await page.click(place('center'));
+    assert.equal((await get(page,'title')).x,91);
+    assert.equal((await get(page,'title')).align,'left');
+    await page.click(place('center'));
+    assert.equal((await get(page,'title')).x,91);
+    await page.click('#undo');
+    assert.equal((await get(page,'title')).x,30);
+    await page.click('#redo');
+    assert.equal((await get(page,'title')).x,91);
+
+    await page.click(place('bottom'));
+    assert.equal((await get(page,'title')).y,428);
+    await page.click(place('bottom'));
+    assert.equal((await get(page,'title')).y,428);
+    await page.click(place('right'));
+    assert.equal((await get(page,'title')).x,181);
+    await page.click(place('middle'));
+    assert.equal((await get(page,'title')).y,249);
+    await page.click(place('top'));
+    assert.equal((await get(page,'title')).y,70);
+    assert.equal((await get(page,'panel')).x,0);
+    assert.equal((await get(page,'panel')).y,70);
+
+    await page.click('[data-align="right"]');
+    assert.equal((await get(page,'title')).align,'right');
+    assert.equal((await get(page,'title')).x,181);
+    assert.equal((await get(page,'title')).y,70);
+
+    const saved=await download(page,'.actions [data-do=save]','placed.json');
+    const savedDoc=JSON.parse(saved.body);
+    assert.deepEqual(
+      savedDoc.nodes.filter(n=>n.id==='panel'||n.id==='title').map(({id,x,y,align})=>({id,x,y,align})),
+      [{id:'panel',x:0,y:70,align:'left'},{id:'title',x:181,y:70,align:'right'}]
+    );
+
+    await page.click('[data-hide="title"]');
+    assert.equal(await page.locator('#inspector [data-place]:enabled').count(),0);
+    await page.click('[data-hide="title"]');
+    await page.click('#layers [data-lock="title"]');
+    assert.equal(await page.locator('#inspector [data-place]:enabled').count(),0);
+    await page.click('#layers [data-lock="title"]');
+    await page.click('[data-hide="panel"]');
+    assert.equal(await page.locator('#inspector [data-place]:enabled').count(),0);
+    await page.click('[data-hide="panel"]');
+    await page.click('#layers [data-lock="panel"]');
+    assert.equal(await page.locator('#inspector [data-place]:enabled').count(),0);
+    await page.click('#layers [data-lock="panel"]');
+    assert.equal(await page.locator('#inspector [data-place]:enabled').count(),6);
   });
 });

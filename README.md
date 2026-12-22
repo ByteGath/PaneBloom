@@ -11,11 +11,11 @@ Extract the whole ZIP and open `index.html` in Chrome or Edge. No account, serve
   <img src="docs/demo.gif" alt="A Voice chat switch is added to the mixer, tested in Preview and used in the exported HTML file offline.">
 </picture>
 
-[Watch the 22-second MP4](https://github.com/ByteGath/PaneBloom/raw/refs/heads/main/docs/demo.mp4) · [Still image](docs/editor.png) · [Report a bug](https://github.com/ByteGath/PaneBloom/issues/new?template=bug_report.yml) · [Suggest a feature](https://github.com/ByteGath/PaneBloom/issues/new?template=feature_request.yml) · [Contribute a fix](CONTRIBUTING.md)
+[Watch the 24-second MP4](https://github.com/ByteGath/PaneBloom/raw/refs/heads/main/docs/demo.mp4) · [Still image](docs/editor.png) · [Report a bug](https://github.com/ByteGath/PaneBloom/issues/new?template=bug_report.yml) · [Suggest a feature](https://github.com/ByteGath/PaneBloom/issues/new?template=feature_request.yml) · [Contribute a fix](CONTRIBUTING.md)
 
 ## First run
 
-To follow the demo, open **Studio mixer** and remove **Monitor audio** from the layers list. The recording starts with that space free. Drag in a **Switch**, stretch it to match the sliders and set its label to **Voice chat**. Choose **Headphones** as its icon.
+To follow the demo, open **Studio mixer** and remove **Monitor audio** from the layers list. The recording starts with that space free. Drag in a **Switch**, stretch it to match the sliders and click **Center horizontally** under **Layout**. Set the label to **Voice chat** and choose **Headphones** as its icon.
 
 1. Click the mixer panel and move **Lens**. Select a slider and edit its label or starting level.
 2. Drag a component onto the artboard. Drag the selection handles to resize it. Use the layers list to select, hide, lock or reorder an item.
@@ -23,6 +23,12 @@ To follow the demo, open **Studio mixer** and remove **Monitor audio** from the 
 4. Use **Save design** or **Ctrl+S** to keep an editable `.panebloom.json` file. Use **Export code** to get the finished view.
 
 The flower opens the template gallery. The project name opens the file menu. The three [sample designs](examples) use only synthetic content. For a single-file build you can move by itself, see [Development](#development).
+
+## Align a layer
+
+Select a layer and look under **Properties → Layout**. The first three buttons position it horizontally and the last three position it vertically. For example, choose **Center horizontally** and **Center vertically** to put a panel in the middle of the artboard.
+
+A control inside a panel aligns to that panel. Moving a panel keeps its controls together and stops at the artboard boundary. The alignment buttons never resize a layer or change its text alignment. Undo works one move at a time.
 
 ## Settings
 
@@ -45,7 +51,7 @@ Appearance, keyboard steps, snapping, layer grouping and export preferences are 
 
 The web exports include local interaction state. Toggle buttons can change labels, switches flip, text inputs accept editing and sliders change value. Native exports use platform controls. You provide application actions such as starting a recording.
 
-## Scope of 0.1.0
+## Scope of 0.1.1
 
 - One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
 - The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.

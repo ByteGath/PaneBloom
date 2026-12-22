@@ -121,6 +121,21 @@
     const dy=clamp(y-n.y,Math.max(...members.map(c=>-c.y)),Math.min(...members.map(c=>doc.height-c.h-c.y)));
     for (const c of members) {c.x+=dx; c.y+=dy;}
   }
+  function alignLayer(doc,id,edge) {
+    const n=find(doc,id);
+    if (!n || isLocked(doc,n) || isHidden(doc,n)) return;
+    const box=n.parent?find(doc,n.parent):{x:0,y:0,w:doc.width,h:doc.height};
+    if (!box) return;
+    let x=n.x, y=n.y;
+    if (edge==='left') x=box.x;
+    else if (edge==='center') x=box.x+Math.round((box.w-n.w)/2);
+    else if (edge==='right') x=box.x+box.w-n.w;
+    else if (edge==='top') y=box.y;
+    else if (edge==='middle') y=box.y+Math.round((box.h-n.h)/2);
+    else if (edge==='bottom') y=box.y+box.h-n.h;
+    else return;
+    move(doc,id,x,y);
+  }
   function resize(doc,n,edge,dx,dy) {
     const [minW,minH]=mins[n.type];
     const right=n.x+n.w, bottom=n.y+n.h;
@@ -224,5 +239,5 @@
     redo() {return this.step(this.future,this.past);}
   }
   Object.assign(PB,{types,typeNames,icons,backgrounds,motions,limits,mins,clamp,clone,frame,newNode,
-    validate,parse,find,group,isHidden,isLocked,exportable,move,resize,positionFrame,insert,duplicate,reorder,regroup,remove,History});
+    validate,parse,find,group,isHidden,isLocked,exportable,move,alignLayer,resize,positionFrame,insert,duplicate,reorder,regroup,remove,History});
 })();

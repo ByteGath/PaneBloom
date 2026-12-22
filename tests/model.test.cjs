@@ -202,3 +202,107 @@ test('History handles undo, redo, no-op skip, redo invalidation, and cap', () =>
   while (h.undo()) undos++;
   assert.equal(undos, 80);
 });
+
+test('alignLayer aligns top-level and nested layers on all six edges with repeat stability', () => {
+  const doc = PB.frame('Align', 721, 537);
+  doc.nodes.push(
+    node('panel', 'p1', {x: 80, y: 60, w: 301, h: 221}),
+    node('text', 't1', {parent: 'p1', x: 112, y: 97, w: 100, h: 38}),
+    node('switch', 'sw1', {x: 413, y: 91, w: 200, h: 40})
+  );
+  const topCases = [
+    ['left', 0, 91],
+    ['center', 261, 91],
+    ['right', 521, 91],
+    ['top', 521, 0],
+    ['middle', 521, 249],
+    ['bottom', 521, 497]
+  ];
+  for (const [edge, ex, ey] of topCases) {
+    PB.alignLayer(doc, 'sw1', edge);
+    assert.deepEqual([PB.find(doc, 'sw1').x, PB.find(doc, 'sw1').y], [ex, ey], `top-level ${edge}`);
+    PB.alignLayer(doc, 'sw1', edge);
+    assert.deepEqual([PB.find(doc, 'sw1').x, PB.find(doc, 'sw1').y], [ex, ey], `top-level repeat ${edge}`);
+  }
+  const nestedCases = [
+    ['left', 80, 97],
+    ['center', 181, 97],
+    ['right', 281, 97],
+    ['top', 281, 60],
+    ['middle', 281, 152],
+    ['bottom', 281, 243]
+  ];
+  for (const [edge, ex, ey] of nestedCases) {
+    PB.alignLayer(doc, 't1', edge);
+    assert.deepEqual([PB.find(doc, 't1').x, PB.find(doc, 't1').y], [ex, ey], `nested ${edge}`);
+    PB.alignLayer(doc, 't1', edge);
+    assert.deepEqual([PB.find(doc, 't1').x, PB.find(doc, 't1').y], [ex, ey], `nested repeat ${edge}`);
+  }
+  assert.doesNotThrow(() => PB.validate(doc));
+});
+
+test('alignLayer rounds odd centers consistently and keeps panel groups clamped with offsets', () => {
+  const doc = PB.frame('Group Align', 720, 536);
+  doc.nodes.push(
+    node('panel', 'p1', {x: 100, y: 100, w: 200, h: 150}),
+    node('text', 'cL', {parent: 'p1', x: 20, y: 60, w: 100, h: 40}),
+    node('button', 'cR', {parent: 'p1', x: 260, y: 240, w: 120, h: 60}),
+    node('button', 'odd', {x: 10, y: 12, w: 101, h: 41})
+  );
+  // Odd center/middle: (720-101)/2 = 309.5 -> 310, (536-41)/2 = 247.5 -> 248.
+  PB.alignLayer(doc, 'odd', 'center');
+  assert.deepEqual([PB.find(doc, 'odd').x, PB.find(doc, 'odd').y], [310, 12]);
+  PB.alignLayer(doc, 'odd', 'middle');
+  assert.deepEqual([PB.find(doc, 'odd').x, PB.find(doc, 'odd').y], [310, 248]);
+  PB.alignLayer(doc, 'odd', 'center');
+  PB.alignLayer(doc, 'odd', 'middle');
+  assert.deepEqual([PB.find(doc, 'odd').x, PB.find(doc, 'odd').y], [310, 248]);
+
+  const offset = id => {
+    const p = PB.find(doc, 'p1'), c = PB.find(doc, id);
+    return [c.x - p.x, c.y - p.y];
+  };
+  const offL = offset('cL'), offR = offset('cR');
+  for (const [edge, px, py, cLx, cLy, cRx, cRy] of [
+    ['left', 80, 100, 0, 60, 240, 240],
+    ['right', 440, 100, 360, 60, 600, 240],
+    ['top', 440, 40, 360, 0, 600, 180],
+    ['bottom', 440, 336, 360, 296, 600, 476],
+    ['center', 260, 336, 180, 296, 420, 476],
+    ['middle', 260, 193, 180, 153, 420, 333]
+  ]) {
+    PB.alignLayer(doc, 'p1', edge);
+    assert.deepEqual(
+      [PB.find(doc, 'p1').x, PB.find(doc, 'p1').y, PB.find(doc, 'cL').x, PB.find(doc, 'cL').y, PB.find(doc, 'cR').x, PB.find(doc, 'cR').y],
+      [px, py, cLx, cLy, cRx, cRy],
+      `group ${edge}`
+    );
+    assert.deepEqual([offset('cL'), offset('cR')], [offL, offR], `offsets ${edge}`);
+    const after = PB.clone(doc);
+    PB.alignLayer(doc, 'p1', edge);
+    assert.deepEqual(doc, after, `group repeat ${edge}`);
+  }
+  assert.doesNotThrow(() => PB.validate(doc));
+});
+
+test('alignLayer ignores unknown ids, unknown edges, and direct or inherited locked/hidden layers', () => {
+  const doc = sampleDoc();
+  const initial = PB.clone(doc);
+  for (const id of ['missing', '', null, undefined]) PB.alignLayer(doc, id, 'left');
+  for (const edge of ['start', 'CENTER', 'toString', '', undefined]) PB.alignLayer(doc, 'sw1', edge);
+  assert.deepEqual(doc, initial);
+
+  for (const flag of ['locked', 'hidden']) {
+    const direct = withMutated(d => { PB.find(d, 'sw1')[flag] = true; });
+    const directBefore = PB.clone(direct);
+    PB.alignLayer(direct, 'sw1', 'left');
+    assert.deepEqual(direct, directBefore, `direct ${flag}`);
+
+    const inherited = withMutated(d => { PB.find(d, 'p1')[flag] = true; });
+    const inheritedBefore = PB.clone(inherited);
+    PB.alignLayer(inherited, 'p1', 'left');
+    PB.alignLayer(inherited, 't1', 'right');
+    PB.alignLayer(inherited, 'b1', 'bottom');
+    assert.deepEqual(inherited, inheritedBefore, `inherited ${flag}`);
+  }
+});

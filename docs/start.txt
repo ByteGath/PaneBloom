@@ -1,4 +1,4 @@
-PaneBloom 0.1.0
+PaneBloom 0.1.1
 
 Extract this folder and open PaneBloom.html in a recent Chrome or Edge window.
 The editor is one file. It runs offline without an installer or a server.
@@ -12,6 +12,10 @@ Try it
 4. Press Esc to return to the design. Use Ctrl+S to save an editable JSON file.
 5. Use Export code for HTML, React, WPF or Avalonia. Open the HTML export
    in a browser to see the controls without the editor.
+
+To align a layer, use the six buttons under Properties > Layout. A nested
+control aligns within its panel. A panel aligns to the artboard and moves
+its children with it. Ctrl+Z undoes the last move.
 
 The flower opens templates. Click the project title for the file menu.
 Use the gear or Ctrl+, to open Settings. Press / there to search.

@@ -47,6 +47,12 @@
     alignleft:'M4 6h16M4 12h10M4 18h13',
     aligncenter:'M4 6h16M7 12h10M5 18h14',
     alignright:'M4 6h16M10 12h10M7 18h13',
+    placeleft:'M3 3v18M7 6h13v4H7zM7 14h8v4H7z',
+    placecenter:'M12 2v4m0 4v4m0 4v4M4 6h16v4H4zM7 14h10v4H7z',
+    placeright:'M21 3v18M4 6h13v4H4zM9 14h8v4H9z',
+    placetop:'M3 3h18M6 7h4v13H6zM14 7h4v8h-4z',
+    placemiddle:'M2 12h4m4 0h4m4 0h4M6 4h4v16H6zM14 7h4v10h-4z',
+    placebottom:'M3 21h18M6 4h4v13H6zM14 9h4v8h-4z',
     grid:'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z'
   };
   P.icon=(key,size=17)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${key==='more'?3.6:1.7}" stroke-linecap="round" stroke-linejoin="round"><path d="${ui[key]||P.iconPath(key)}"/></svg>`;

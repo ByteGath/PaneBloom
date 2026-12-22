@@ -37,6 +37,19 @@
       `<button data-align="${key}" aria-label="Align ${key}" title="Align ${key}" aria-pressed="${n.align===key}">${icon('align'+key)}</button>`).join('')}</div>`);
   }
 
+  function placement(doc,n) {
+    if (P.isHidden(doc,n)) return '';
+    const target=n.parent?'panel':'artboard';
+    const directions=[
+      ['left','Align left'],['center','Center horizontally'],['right','Align right'],
+      ['top','Align top'],['middle','Center vertically'],['bottom','Align bottom']
+    ];
+    return `<div class="placement" role="group" aria-label="Align layer within ${target}">${directions.map(([key,action])=>{
+      const label=action+' within '+target;
+      return `<button type="button" data-place="${key}" title="${label}" aria-label="${label}">${icon('place'+key,16)}</button>`;
+    }).join('')}</div>`;
+  }
+
   P.inspector=(doc,id)=>{
     const n=P.find(doc,id);
     const name=`<section class="group"><div class="name-field">${icon(n?.type||'frame')}<input type="text" data-prop="name" aria-label="${n?'Layer name':'Design name'}" value="${esc((n||doc).name)}" maxlength="64" spellcheck="false" autocomplete="off"></div></section>`;
@@ -56,7 +69,8 @@
     }
     const geometry=box('Layout',
       pair(num(n,'x','X','X position',0,doc.width-n.w),num(n,'y','Y','Y position',0,doc.height-n.h))+
-      pair(num(n,'w','W','Width',mw,doc.width-n.x),num(n,'h','H','Height',mh,doc.height-n.y)),lock);
+      pair(num(n,'w','W','Width',mw,doc.width-n.x),num(n,'h','H','Height',mh,doc.height-n.y))+
+      placement(doc,n),lock);
     let out=name+geometry;
     if (n.type!=='panel') {
       let content=words(n,'text',n.type==='input'?'Value':'Label');
