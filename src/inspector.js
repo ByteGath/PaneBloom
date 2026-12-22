@@ -27,6 +27,12 @@
     smoke:{lens:0,fill:'#252343',opacity:43,blur:23,border:1,borderColor:'#FFFFFF',borderOpacity:38,shadow:52},
     solid:{lens:0,fill:'#262539',opacity:100,blur:0,border:0,borderColor:'#FFFFFF',borderOpacity:35,shadow:22}
   };
+  P.radiusLimit=n=>{
+    const half=Math.min(n.w,n.h)/2;
+    // An odd-sized button needs the next integer for a fully rounded end.
+    const round=n.type==='panel'?Math.floor:Math.ceil;
+    return Math.min(240,Math.max(n.radius,round(half)));
+  };
   P.materialKind=n=>Object.keys(P.materials).find(key=>Object.entries(P.materials[key]).every(([f,v])=>n[f]===v));
   function artControls(doc) {
     return box('Artboard',`<div class="paper-list">${P.backgrounds.map(k=>`<button type="button" class="paper-swatch" data-bg="${k}" title="${cap(k)}" aria-label="${cap(k)} background" aria-pressed="${doc.background===k}" style="background:${esc(P.wallpaper(k))}"></button>`).join('')}</div>`,
@@ -86,11 +92,11 @@
     if (n.type==='panel') {
       const style=P.materialKind(n);
       out+=box('Material',`<div class="styles">${Object.keys(P.materials).map(k=>`<button data-material="${k}" aria-pressed="${style===k}"><i class="material ${k}"></i>${cap(k)}</button>`).join('')}</div>`+
-        color(n,'fill','Tint')+range(n,'opacity','Opacity')+range(n,'blur','Blur',48,'px')+range(n,'lens','Lens')+range(n,'radius','Corners',Math.min(240,Math.max(n.radius,Math.floor(Math.min(n.w,n.h)/2))),'px'));
+        color(n,'fill','Tint')+range(n,'opacity','Opacity')+range(n,'blur','Blur',48,'px')+range(n,'lens','Lens')+range(n,'radius','Corners',P.radiusLimit(n),'px'));
     } else if (n.type!=='text') {
       const flat=['slider','switch'].includes(n.type);
       out+=box(flat?'Track':'Surface',color(n,'fill',flat?'Accent':'Fill')+range(n,'opacity','Opacity')+
-          (flat?'':range(n,'radius','Corners',Math.min(240,Math.max(n.radius,Math.ceil(n.h/2))),'px')+range(n,'blur','Blur',48,'px')));
+          (flat?'':range(n,'radius','Corners',P.radiusLimit(n),'px')+range(n,'blur','Blur',48,'px')));
     }
     if (n.type==='button'||n.type==='switch') out+=box('Interaction',select(n,'motion','Motion',P.motions)+
       '<footer>Preview the toggle and motion with P.</footer>');

@@ -39,7 +39,15 @@ literal.nodes[5].text='Test _ this';
 literal.nodes[5].altText='{On}';
 const fallback=P.frame('Single label',420,300,'midnight');
 fallback.nodes.push(P.newNode('button','sample',{name:'Preview',text:'',altText:'',x:40,y:94}));
-const cases={...Object.fromEntries(Object.entries(P.samples).map(([k,f])=>[k,f()])), literal, fallback};
+const styled=P.samples.focus();
+const source=P.samples.studio();
+for (const [from,to] of [['panel','panel'],['record','start'],['game','quiet']]) {
+  const style=P.copyStyle(P.find(source,from));
+  assert.ok(P.pasteStyle(styled,to,style));
+}
+assert.equal(P.find(styled,'start').text,'Start session');
+assert.equal(P.find(styled,'quiet').on,false);
+const cases={...Object.fromEntries(Object.entries(P.samples).map(([k,f])=>[k,f()])),literal,fallback,styled};
 for (const [key,doc] of Object.entries(cases)) {
   const save=(ext,s)=>fs.writeFileSync(path.join(fixtures,key+ext),s,{flag:'wx'});
   save('.json',JSON.stringify(P.exportable(doc)));

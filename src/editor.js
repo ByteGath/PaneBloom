@@ -12,6 +12,7 @@
   let selected=doc().nodes[0]?.id||'', preview=false, tool='select', space=false;
   let zoom=1, freeZoom=false, panX=0, panY=0;
   let transaction=null, drag=null, format='html', timer=0;
+  let copiedStyle=null;
   const current=()=>P.find(doc(),selected);
 
   let pendingSave=null, lastDownload='', lastSafe=JSON.stringify(doc());
@@ -99,6 +100,14 @@
     document.querySelectorAll('[data-do="redo"]').forEach(b=>b.disabled=preview||!history.future.length);
     $('duplicate').disabled=!n||locked;
     $('remove').disabled=!n||locked;
+    $('copy-style').disabled=preview||!n||P.isHidden(doc(),n);
+    const paste=$('paste-style');
+    const shared=P.pasteFields(doc(),selected,copiedStyle);
+    paste.disabled=preview||!shared.length;
+    paste.title=!copiedStyle?'Copy a layer style first':paste.disabled?
+      'Select a visible, unlocked layer with matching properties':
+      'Paste '+P.typeNames[copiedStyle.type].toLowerCase()+' style (Ctrl+Alt+V)';
+    if (!paste.disabled) paste.style.setProperty('--sample',shared.includes('fill')?copiedStyle.fill:copiedStyle.color);
     const peers=n?doc().nodes.filter(o=>o.parent===n.parent):[];
     const pos=peers.indexOf(n);
     $('back').disabled=locked||pos<=0;
@@ -250,8 +259,18 @@
     if (diff) properties(true);
   }
   function render(reset=false) {
+    const focused=document.activeElement;
+    const root=layers.contains(focused)?layers:inspector.contains(focused)?inspector:null;
+    const key=root && focused.matches('button:focus-visible') &&
+      ['lock','hide','place','align','material','bg','pick'].find(k=>focused.dataset[k]!==undefined);
     if (!current()) selected='';
     drawLayers();properties(reset);sceneContent();layout();syncButtons();
+    if (key) {
+      const next=[...root.querySelectorAll('button:not(:disabled)')].find(b=>b.dataset[key]===focused.dataset[key]);
+      const unlockParent=root===inspector && key==='lock';
+      const fallback=unlockParent && inspector.querySelector('button[data-lock]');
+      (next||fallback||work).focus({preventScroll:true});
+    }
   }
   function setMode(test) {
     if (preview===test) return;
@@ -355,6 +374,11 @@
       properties();
       if (refocus) inspector.querySelector('[data-prop="parent"]')?.focus({preventScroll:true});
       return;
+    }
+    if (current() && ['w','h','radius'].includes(e.target.dataset.prop)) {
+      const n=current();
+      for (const field of inspector.querySelectorAll('[data-prop="radius"]')) field.max=P.radiusLimit(n);
+      syncPaired('radius',n.radius);
     }
     if (['width','height','w','h','x','y'].includes(e.target.dataset.prop)) {
       const n=current();
@@ -513,6 +537,19 @@
       const n=P.find(d,id);
       if (n && !P.find(d,n.parent)?.[key]) n[key]=!n[key];
     });
+  }
+  function copyStyle() {
+    if (preview || drag || !current() || P.isHidden(doc(),current())) return;
+    endEdit();
+    copiedStyle=P.copyStyle(current());
+    syncButtons();
+    if (copiedStyle && prefs.tips) message(P.typeNames[copiedStyle.type]+' style copied');
+  }
+  function pasteStyle() {
+    if (preview || drag || !P.canPasteStyle(doc(),selected,copiedStyle)) return;
+    let applied=false;
+    change(doc=>{applied=P.pasteStyle(doc,selected,copiedStyle);});
+    if (prefs.tips) message(applied?'Style applied · Undo to restore':'Style already matches');
   }
   function mutate(action) {
     const n=current();
@@ -731,6 +768,7 @@
     select:()=>toolMode('select'),pan:()=>toolMode('pan'),snap:()=>{updateSetting('snap',!prefs.snap);if(prefs.tips)message(prefs.snap?'Snapping on':'Snapping off');},
     'zoom-in':()=>zoomTo(zoom*1.2),'zoom-out':()=>zoomTo(zoom/1.2),'zoom-reset':()=>{panX=panY=0;zoomTo(1);},
     fit:()=>zoomFit('fit'),settings,undo:()=>undo(),redo:()=>undo(true),design:()=>setMode(false),preview:()=>setMode(true),
+    'copy-style':copyStyle,'paste-style':pasteStyle,
     reset:sceneContent,menu:()=>fileOptions(fileMenu.hidden),frame:()=>{choose('');drawer('right');},
     left:()=>drawer(app.dataset.rail==='left'?'':'left'),right:()=>drawer(app.dataset.rail==='right'?'':'right'),
     'close-rail':()=>drawer(''),close:()=>dialog.close(),open:()=>$('open-file').click(),
@@ -758,11 +796,7 @@
     else if(d.hide) toggleFlag(d.hide,'hidden');
     else if(d.sample) {dialog.close();swapDocument(P.samples[d.sample]());}
     else if(d.material) change((doc,n)=>{Object.assign(n,P.materials[d.material]);});
-    else if(d.place && !preview && inspector.contains(el)) {
-      const refocus=el.matches(':focus-visible');
-      change(doc=>P.alignLayer(doc,selected,d.place));
-      if (refocus) inspector.querySelector('[data-place="'+d.place+'"]')?.focus({preventScroll:true});
-    }
+    else if(d.place && !preview && inspector.contains(el)) change(doc=>P.alignLayer(doc,selected,d.place));
     else if(d.align) change((doc,n)=>{n.align=d.align;});
     else if(d.bg) change(doc=>{doc.background=d.bg;});
     else if(d.format) {setFormat(d.format);if(prefs.remember)updateSetting('format',d.format);}
@@ -802,6 +836,12 @@
     }
     if(drag) return;
     if(ctrl) {
+      if (e.altKey) {
+        if (preview || e.shiftKey || e.getModifierState('AltGraph') || !['c','v'].includes(key)) return;
+        e.preventDefault();
+        if (!e.repeat) (key==='c'?copyStyle:pasteStyle)();
+        return;
+      }
       if (key==='s') saveFile();
       else if(key==='o') $('open-file').click();
       else if(key==='e'&&e.shiftKey) exportDialog();

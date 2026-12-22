@@ -1,4 +1,4 @@
-PaneBloom 0.1.2
+PaneBloom 0.1.3
 
 Extract this folder and open PaneBloom.html in a recent Chrome or Edge window.
 The editor is one file. It runs offline without an installer or a server.
@@ -16,6 +16,10 @@ Try it
 To align a layer, use the six buttons under Properties > Layout. A nested
 control aligns within its panel. A panel aligns to the artboard and moves
 its children with it. Ctrl+Z undoes the last move.
+
+Use the eyedropper in Properties to copy a layer's style. Select another
+layer and click the roller to paste compatible colors, effects and type.
+Ctrl+Alt+C copies a style and Ctrl+Alt+V pastes it. Reload clears the copy.
 
 The flower opens templates. Click the project title for the file menu.
 Use the gear or Ctrl+, to open Settings. Press / there to search.

@@ -56,13 +56,14 @@
     ['Editing','Move selection','Arrow keys'],['Editing','Large nudge','Shift + arrow'],
     ['Editing','Toggle snapping','S'],['Editing','Bypass snapping','Alt + drag'],
     ['Editing','Move backward or forward','[ / ]'],['Editing','Duplicate','Ctrl + D'],['Editing','Delete','Del'],
+    ['Editing','Copy style','Ctrl + Alt + C'],['Editing','Paste style','Ctrl + Alt + V'],
     ['Editing','Undo / redo','Ctrl + Z / Ctrl + Shift + Z'],['Design files','Open / save','Ctrl + O / Ctrl + S'],
     ['Design files','Export code','Ctrl + Shift + E'],['Settings','Open settings','Ctrl + ,'],
     ['Settings','Search settings','/'],['Settings','Show keybindings','?']
   ];
   for (const [group,title,binding] of shortcuts) rows.push(['keys',group,'',title,'',{key:binding}]);
   rows.push(
-    ['about','PaneBloom','', 'Version','Offline editor · MIT license · ByteGath',{key:'0.1.2'}],
+    ['about','PaneBloom','', 'Version','Offline editor · MIT license · ByteGath',{key:'0.1.3'}],
     ['about','Your data','', 'Offline by design','The editor makes no network requests. Your draft and preferences stay in this browser. Save a design file before clearing site data.','note'],
     ['about','Your data','', 'Preview','Controls change local values. No recording, device access or background services are started.','note'],
     ['about','Exports','', 'Web and desktop','HTML and React render the glass effect in a browser. WPF and Avalonia use native controls and tinted vector surfaces. Connect the generated views to your own application logic.','note']

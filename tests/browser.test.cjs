@@ -347,4 +347,189 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
     await page.click('#layers [data-lock="panel"]');
     assert.equal(await page.locator('#inspector [data-place]:enabled').count(),6);
   });
+
+  await t.test('copy and paste style transfers shared roles only and stays in memory',async t=>{
+    const page=await pageFor(t,browser);
+    const expectOnly=(actual,before,patch)=>assert.deepEqual(actual,{...before,...patch});
+    await page.evaluate(()=>{
+      window.__clipCalls=0;
+      const unexpected=()=>{window.__clipCalls++;throw new Error('Unexpected clipboard access');};
+      Object.defineProperty(navigator,'clipboard',{value:{
+        read:unexpected,readText:unexpected,write:unexpected,writeText:unexpected
+      }});
+      document.execCommand=unexpected;
+    });
+    assert.equal(await page.locator('#copy-style').isEnabled(),true);
+    assert.equal(await page.locator('#paste-style').isDisabled(),true);
+    const storageKeys=await page.evaluate(()=>Object.keys(localStorage).sort());
+
+    // Slider -> switch via shortcut paste, verifying snapshot isolation and undo/redo.
+    await page.click('[data-pick="game"]');
+    await fill(page,'[data-prop="fill"][data-hex]','12ab34');
+    await fill(page,prop('opacity')+'[type=number]',64);
+    await fill(page,'[data-prop="color"][data-hex]','f1e2d3');
+    await fill(page,prop('size'),20);
+    await page.selectOption(prop('weight'),'700');
+    const rawAfterEdit=await fresh(page);
+    await page.click('#copy-style');
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort()),storageKeys);
+    assert.deepEqual(await fresh(page),rawAfterEdit);
+    await fill(page,'[data-prop="fill"][data-hex]','aa2211');
+    await fill(page,prop('size'),12);
+    await page.click('[data-pick="record"]');
+    // A slider and button share typography but their surface colors mean different things.
+    const swatch=()=>page.locator('#paste-style').evaluate(el=>el.style.getPropertyValue('--sample'));
+    assert.equal(await swatch(),'#F1E2D3');
+    await page.click('[data-pick="monitor"]');
+    assert.equal(await swatch(),'#12AB34');
+    const monitorBefore=await get(page,'monitor');
+    const sliderPatch={fill:'#12AB34',opacity:64,color:'#F1E2D3',size:20,weight:700};
+    await page.keyboard.press('Control+Alt+v');
+    expectOnly(await get(page,'monitor'),monitorBefore,sliderPatch);
+    await page.click('#undo');
+    assert.deepEqual(await get(page,'monitor'),monitorBefore);
+    await page.click('#redo');
+    expectOnly(await get(page,'monitor'),monitorBefore,sliderPatch);
+    await page.click('#preview');
+    await page.click(layer('monitor'));
+    assert.equal(await page.getAttribute(layer('monitor'),'aria-checked'),'false');
+    await page.click('#design');
+
+    // Text -> button via click paste, preserving button surface and behavior.
+    await page.click('[data-pick="title"]');
+    await fill(page,'[data-prop="color"][data-hex]','223344');
+    await fill(page,prop('size'),30);
+    await page.selectOption(prop('weight'),'700');
+    await page.click('[data-align="right"]');
+    await page.click('#copy-style');
+    await page.click('[data-pick="record"]');
+    const recordBefore=await get(page,'record');
+    assert.equal(await page.locator('#paste-style').evaluate(el=>el.style.getPropertyValue('--sample')),'#223344');
+    await page.click('#paste-style');
+    expectOnly(await get(page,'record'),recordBefore,{color:'#223344',size:30,weight:700,align:'right'});
+    await page.click('#preview');
+    await page.click(layer('record'));
+    assert.equal(await page.getAttribute(layer('record'),'aria-pressed'),'true');
+    assert.equal(await page.locator(layer('record')+' .pb-on').isVisible(),true);
+    assert.equal(await page.textContent(layer('record')+' .pb-on'),'Stop recording');
+    await page.click('#design');
+
+    // Panel -> text is unsupported; panel -> button/input copies surface only (not lens).
+    await page.click('[data-pick="panel"]');
+    await fill(page,'[data-prop="borderColor"][data-hex]','aabbcc');
+    await page.keyboard.press('Control+Alt+c');
+    await page.click('[data-pick="title"]');
+    assert.equal(await page.locator('#paste-style').isDisabled(),true);
+    const titleBefore=await get(page,'title');
+    await page.keyboard.press('Control+Alt+v');
+    assert.deepEqual(await get(page,'title'),titleBefore);
+    const panelSurface={fill:'#252343',opacity:43,radius:28,blur:23,border:1,borderColor:'#AABBCC',borderOpacity:38,shadow:52};
+    await page.click('[data-pick="record"]');
+    assert.equal(await page.locator('#paste-style').isEnabled(),true);
+    const recordSurfBefore=await get(page,'record');
+    await page.click('#paste-style');
+    expectOnly(await get(page,'record'),recordSurfBefore,panelSurface);
+    await page.click('[data-add="input"]');
+    const inputBefore=await get(page,'n1');
+    await page.keyboard.press('Control+Alt+v');
+    expectOnly(await get(page,'n1'),inputBefore,panelSurface);
+
+    assert.equal(await page.evaluate(()=>window.__clipCalls),0);
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort()),storageKeys);
+    await page.reload();await page.waitForSelector('#scene .pb-panel');await sleepFrame(page);
+    await page.click('[data-pick="monitor"]');
+    assert.equal(await page.locator('#paste-style').isDisabled(),true);
+    const monitorReloaded=await get(page,'monitor');
+    await page.keyboard.press('Control+Alt+v');
+    assert.deepEqual(await get(page,'monitor'),monitorReloaded);
+  });
+
+  await t.test('paste style is disabled for locked and hidden targets',async t=>{
+    const page=await pageFor(t,browser);
+    await page.click('#copy-style');
+    await page.click('[data-pick="record"]');
+    const before=await get(page,'record');
+    assert.equal(await page.locator('#paste-style').isEnabled(),true);
+
+    await page.click('#layers [data-lock="record"]');
+    assert.equal(await page.locator('#paste-style').isDisabled(),true);
+    await page.keyboard.press('Control+Alt+v');
+    assert.deepEqual(await get(page,'record'),{...before,locked:true});
+    await page.click('#layers [data-lock="record"]');
+
+    await page.click('[data-hide="record"]');
+    assert.equal(await page.locator('#paste-style').isDisabled(),true);
+    await page.keyboard.press('Control+Alt+v');
+    assert.deepEqual(await get(page,'record'),{...before,hidden:true});
+    await page.click('[data-hide="record"]');
+
+    await page.click('#layers [data-lock="panel"]');
+    assert.equal(await page.locator('#paste-style').isDisabled(),true);
+    await page.keyboard.press('Control+Alt+v');
+    assert.deepEqual(await get(page,'record'),before);
+    await page.click('#layers [data-lock="panel"]');
+
+    await page.click('[data-hide="panel"]');
+    assert.equal(await page.locator('#paste-style').isDisabled(),true);
+    await page.keyboard.press('Control+Alt+v');
+    assert.deepEqual(await get(page,'record'),before);
+    await page.click('[data-hide="panel"]');
+
+    assert.equal(await page.locator('#paste-style').isEnabled(),true);
+    await page.click('#layers [data-lock="panel"]');
+    const unlock=page.locator('#inspector [data-lock="panel"]');
+    await unlock.focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await page.locator('#inspector [data-lock="record"]').evaluate(el=>el.matches(':focus')));
+  });
+
+  await t.test('corners radius max updates on resize and controls keep keyboard focus',async t=>{
+    const page=await pageFor(t,browser);
+    const radiusRange=prop('radius')+'[type=range]';
+    const radiusNum=prop('radius')+'[type=number]';
+    const expectRadiusMax=async max=>{
+      assert.equal(await page.getAttribute(radiusRange,'max'),String(max));
+      assert.equal(await page.getAttribute(radiusNum,'max'),String(max));
+    };
+    await page.click('[data-pick="panel"]');
+    await expectRadiusMax(194);
+    await fill(page,radiusNum,50);
+    await fill(page,prop('w'),121);
+    await expectRadiusMax(60);
+    await fill(page,prop('h'),80);
+    await expectRadiusMax(50);
+    await fill(page,prop('y'),0);
+    await fill(page,prop('w'),500);
+    await fill(page,prop('h'),490);
+    await expectRadiusMax(240);
+
+    const frost=page.locator('[data-material="frost"]');
+    await frost.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await frost.getAttribute('aria-pressed'),'true');
+    assert.ok(await frost.evaluate(el=>el===document.activeElement));
+
+    const hide=page.locator('[data-hide="game"]');
+    await hide.focus();
+    await page.keyboard.press('Enter');
+    assert.equal((await get(page,'game')).hidden,true);
+    assert.ok(await hide.evaluate(el=>el===document.activeElement));
+    await page.keyboard.press('Enter');
+    assert.equal((await get(page,'game')).hidden,false);
+    assert.ok(await hide.evaluate(el=>el===document.activeElement));
+
+    await page.click('[data-pick="title"]');
+    const alignRight=page.locator('[data-align="right"]');
+    await alignRight.focus();
+    await page.keyboard.press('Enter');
+    assert.equal((await get(page,'title')).align,'right');
+    assert.equal(await alignRight.getAttribute('aria-pressed'),'true');
+    assert.ok(await alignRight.evaluate(el=>el===document.activeElement));
+    await page.click('[data-pick=record]');
+    await fill(page,prop('h'),49);
+    await expectRadiusMax(25);
+    await fill(page,prop('h'),137);
+    await fill(page,prop('w'),61);
+    await expectRadiusMax(31);
+  });
 });

@@ -30,6 +30,15 @@ Select a layer and look under **Properties → Layout**. The first three buttons
 
 A control inside a panel aligns to that panel. Moving a panel keeps its controls together and stops at the artboard boundary. The alignment buttons never resize a layer or change its text alignment. Undo works one move at a time.
 
+## Reuse a style
+
+1. Choose a layer, then click the eyedropper in **Properties** or press **Ctrl+Alt+C**.
+2. Choose a second layer. Click the roller or press **Ctrl+Alt+V**. **Ctrl+Z** undoes the whole paste.
+
+Only compatible properties transfer. A slider and a switch share accent colors and typography. A button and a text layer share typography, while the button keeps its background. Pasting never changes the label, icon, position, size of the layer, starting value or action.
+
+The style stays in this tab until you copy another style or reload. PaneBloom leaves the system clipboard alone.
+
 ## Recover a local draft
 
 Click the save status at the bottom of Layers or open **Local draft** from the design menu. If autosave is paused, compare the canvas in this tab with the copy in browser storage.
@@ -69,7 +78,7 @@ Appearance, keyboard steps, snapping, layer grouping and export preferences are 
 
 The web exports include local interaction state. Toggle buttons can change labels, switches flip, text inputs accept editing and sliders change value. Native exports use platform controls. You provide application actions such as starting a recording.
 
-## Scope of 0.1.2
+## Scope of 0.1.3
 
 - One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
 - The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.

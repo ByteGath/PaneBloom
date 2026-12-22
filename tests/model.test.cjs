@@ -306,3 +306,163 @@ test('alignLayer ignores unknown ids, unknown edges, and direct or inherited loc
     assert.deepEqual(inherited, inheritedBefore, `inherited ${flag}`);
   }
 });
+
+const styleRoles = {
+  panel:  ['fill','opacity','radius','blur','border','borderColor','borderOpacity','shadow','lens'],
+  text:   ['color','size','weight','align'],
+  button: ['fill','opacity','radius','blur','border','borderColor','borderOpacity','shadow','color','size','weight','align'],
+  input:  ['fill','opacity','radius','blur','border','borderColor','borderOpacity','shadow','color','size','weight','align'],
+  slider: ['color','size','weight','fill','opacity'],
+  switch: ['color','size','weight','fill','opacity']
+};
+const surfaceSet = new Set(['panel','button','input']);
+const trackSet = new Set(['slider','switch']);
+const typoSet = new Set(['text','button','input','slider','switch']);
+const alignSet = new Set(['text','button','input']);
+
+function expectedSharedFields(srcType, dstType) {
+  const fields = new Set();
+  if (surfaceSet.has(srcType) && surfaceSet.has(dstType)) {
+    for (const k of ['fill','opacity','radius','blur','border','borderColor','borderOpacity','shadow']) fields.add(k);
+  }
+  if (srcType === 'panel' && dstType === 'panel') fields.add('lens');
+  if (typoSet.has(srcType) && typoSet.has(dstType)) {
+    for (const k of ['color','size','weight']) fields.add(k);
+  }
+  if (alignSet.has(srcType) && alignSet.has(dstType)) fields.add('align');
+  if (trackSet.has(srcType) && trackSet.has(dstType)) {
+    for (const k of ['fill','opacity']) fields.add(k);
+  }
+  return [...fields];
+}
+
+function styledNode(type, id, variant) {
+  const src = variant === 'src';
+  return node(type, id, {
+    name: src ? 'Source Name' : 'Target Name',
+    x: src ? 12 : 48,
+    y: src ? 16 : 64,
+    w: src ? 200 : 220,
+    h: src ? 80 : 96,
+    text: src ? 'Src label' : 'Dst label',
+    altText: src ? 'Src alt' : 'Dst alt',
+    icon: src ? 'mic' : 'star',
+    motion: src ? 'glow' : 'press',
+    on: src,
+    value: src ? 22 : 77,
+    fill: src ? '#112233' : '#445566',
+    opacity: src ? 35 : 85,
+    radius: src ? 18 : 6,
+    blur: src ? 14 : 4,
+    border: src ? 3 : 1,
+    borderColor: src ? '#aabbcc' : '#DDEEFF',
+    borderOpacity: src ? 25 : 75,
+    shadow: src ? 60 : 12,
+    lens: src ? 55 : 15,
+    color: src ? '#123456' : '#FEDCBA',
+    size: src ? 30 : 14,
+    weight: src ? 700 : 400,
+    align: src ? 'right' : 'left'
+  });
+}
+
+test('copyStyle returns frozen normalized snapshots with exact fields and rejects invalid inputs', () => {
+  for (const type of PB.types) {
+    const n = styledNode(type, 'n1', 'src');
+    n.extra = 'ignore';
+    const snap = PB.copyStyle(n);
+    assert.ok(snap && Object.isFrozen(snap), type);
+    assert.deepEqual(Object.keys(snap).sort(), ['type', ...styleRoles[type]].sort(), type);
+    assert.equal(snap.type, type);
+    if ('fill' in snap) assert.equal(snap.fill, '#112233');
+    if ('borderColor' in snap) assert.equal(snap.borderColor, '#AABBCC');
+    if ('color' in snap) assert.equal(snap.color, '#123456');
+    assert.throws(() => { 'use strict'; snap.type = 'panel'; }, TypeError);
+    assert.throws(() => { 'use strict'; snap.extra = 1; }, TypeError);
+  }
+  for (const bad of [null, undefined, 'panel', 42, {}, {type: 'constructor'}, {type: 'toString'}, {type: '__proto__'}, {type: 'unknown'}]) {
+    assert.equal(PB.copyStyle(bad), null);
+  }
+  const badFields = [
+    ['panel', {fill: '#fff'}], ['panel', {borderColor: 'red'}], ['panel', {opacity: 101}],
+    ['panel', {radius: -1}], ['panel', {blur: 49}], ['panel', {border: 5}],
+    ['panel', {borderOpacity: 1.5}], ['panel', {shadow: NaN}], ['panel', {lens: 101}],
+    ['text', {color: '#12345G'}], ['text', {size: 9}], ['text', {size: 81}],
+    ['text', {weight: 450}], ['text', {align: 'justify'}],
+    ['slider', {fill: undefined}], ['switch', {opacity: '50'}]
+  ];
+  for (const [type, patch] of badFields) {
+    assert.equal(PB.copyStyle(node(type, 'bad', patch)), null, `${type} ${JSON.stringify(patch)}`);
+  }
+});
+
+test('style role matrix transfers only shared roles, keeps surface and track separate, and preserves non-style fields', () => {
+  for (const srcType of PB.types) {
+    const snap = PB.copyStyle(styledNode(srcType, 'src', 'src'));
+    for (const dstType of PB.types) {
+      const doc = PB.frame('Matrix', 720, 536);
+      const target = styledNode(dstType, 'dst', 'dst');
+      doc.nodes.push(target);
+      const before = PB.clone(target);
+      const shared = expectedSharedFields(srcType, dstType);
+      const expectCan = shared.length > 0;
+      const label = `${srcType}->${dstType}`;
+      assert.equal(PB.canPasteStyle(doc, 'dst', snap), expectCan, `can ${label}`);
+      assert.equal(PB.pasteStyle(doc, 'dst', snap), expectCan, `paste ${label}`);
+      const expected = PB.clone(before);
+      for (const field of shared) expected[field] = snap[field];
+      assert.deepEqual(target, expected, `fields ${label}`);
+      assert.equal(PB.pasteStyle(doc, 'dst', snap), false, `repeat ${label}`);
+      assert.doesNotThrow(() => PB.validate(doc), `validate ${label}`);
+    }
+  }
+});
+
+test('canPasteStyle and pasteStyle reject forged, missing, invalid-kind, hidden, and locked targets', () => {
+  const doc = sampleDoc();
+  const panelSnap = PB.copyStyle(styledNode('panel', 'sp', 'src'));
+  const buttonSnap = PB.copyStyle(styledNode('button', 'sb', 'src'));
+  const forged = PB.clone(buttonSnap);
+  const spread = {...buttonSnap};
+  const initial = PB.clone(doc);
+
+  for (const badSnap of [null, undefined, 'button', 0, {}, forged, spread, {type: 'constructor'}, {type: 'toString'}]) {
+    assert.equal(PB.canPasteStyle(doc, 'b1', badSnap), false);
+    assert.equal(PB.pasteStyle(doc, 'b1', badSnap), false);
+  }
+  for (const badId of ['missing', '', null, undefined, 'constructor']) {
+    assert.equal(PB.canPasteStyle(doc, badId, buttonSnap), false);
+    assert.equal(PB.pasteStyle(doc, badId, buttonSnap), false);
+  }
+  assert.equal(PB.canPasteStyle(null, 'b1', buttonSnap), false);
+  assert.equal(PB.pasteStyle(null, 'b1', buttonSnap), false);
+  assert.equal(PB.canPasteStyle(doc, 'sw1', panelSnap), false);
+  assert.equal(PB.pasteStyle(doc, 'sw1', panelSnap), false);
+  assert.deepEqual(doc, initial);
+
+  const badTargetDoc = sampleDoc();
+  PB.find(badTargetDoc, 'b1').type = 'constructor';
+  const badTargetBefore = PB.clone(badTargetDoc);
+  assert.equal(PB.canPasteStyle(badTargetDoc, 'b1', buttonSnap), false);
+  assert.equal(PB.pasteStyle(badTargetDoc, 'b1', buttonSnap), false);
+  assert.deepEqual(badTargetDoc, badTargetBefore);
+
+  for (const flag of ['locked', 'hidden']) {
+    const direct = withMutated(d => { PB.find(d, 'b1')[flag] = true; });
+    const directBefore = PB.clone(direct);
+    assert.equal(PB.canPasteStyle(direct, 'b1', buttonSnap), false, `direct ${flag}`);
+    assert.equal(PB.pasteStyle(direct, 'b1', buttonSnap), false, `direct paste ${flag}`);
+    assert.deepEqual(direct, directBefore);
+
+    const inherited = withMutated(d => { PB.find(d, 'p1')[flag] = true; });
+    const inheritedBefore = PB.clone(inherited);
+    assert.equal(PB.canPasteStyle(inherited, 'b1', buttonSnap), false, `inherited ${flag}`);
+    assert.equal(PB.pasteStyle(inherited, 'b1', buttonSnap), false, `inherited paste ${flag}`);
+    assert.deepEqual(inherited, inheritedBefore);
+
+    // Copying from a hidden or locked source still succeeds.
+    const srcSnap = PB.copyStyle(PB.find(inherited, 'b1'));
+    assert.ok(srcSnap);
+    assert.equal(PB.canPasteStyle(inherited, 'sw1', srcSnap), true);
+  }
+});

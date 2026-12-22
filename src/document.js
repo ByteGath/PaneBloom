@@ -49,6 +49,24 @@
     if (key==='name') check(v.trim().length>0,key);
     return v;
   }
+  // Keep the visual properties of a layer separate from content and behavior.
+  const colors=['fill','borderColor','color'];
+  const styles={
+    ...Object.fromEntries(colors.map(k=>[k,v=>{
+      check(typeof v==='string' && /^#[\da-f]{6}$/i.test(v),k);
+      return v.toUpperCase();
+    }])),
+    opacity:v=>number(v,0,100,'opacity'),
+    borderOpacity:v=>number(v,0,100,'borderOpacity'),
+    shadow:v=>number(v,0,100,'shadow'),
+    radius:v=>number(v,0,240,'radius'),
+    blur:v=>number(v,0,48,'blur'),
+    border:v=>number(v,0,4,'border'),
+    lens:v=>number(v===undefined?0:v,0,100,'refraction'),
+    size:v=>number(v,10,80,'size'),
+    weight:v=>choice(v,[400,500,600,700],'weight'),
+    align:v=>choice(v,['left','center','right'],'align')
+  };
   // Reconstruct known fields, never mix arbitrary properties into editor state.
   function validate(data) {
     if (data?.format!=='panebloom' || data.version!==1) throw new Error('Choose a PaneBloom version 1 design (.panebloom.json).');
@@ -66,27 +84,20 @@
       n.parent=raw.parent;
       if (!n.parent) activePanel=n.type==='panel'?n.id:'';
       n.name=safeText(raw.name,'name',64);
-      n.lens=number(raw.lens===undefined?0:raw.lens,0,100,'refraction');
+      for (const [key,read] of Object.entries(styles)) n[key]=read(raw[key]);
       for (const k of ['text','altText']) n[k]=safeText(raw[k],k,256);
-      for (const k of ['fill','borderColor','color']) {
-        check(typeof raw[k]==='string' && /^#[\da-f]{6}$/i.test(raw[k]), k);
-        n[k]=raw[k].toUpperCase();
-      }
       for (const k of ['on','hidden','locked']) {
         check(typeof raw[k]==='boolean',k);
         n[k]=raw[k];
       }
-      for (const [key,list] of Object.entries({icon:icons,weight:[400,500,600,700],motion:motions,align:['left','center','right']})) {
-        n[key]=choice(raw[key],list,key);
-      }
+      n.icon=choice(raw.icon,icons,'icon');
+      n.motion=choice(raw.motion,motions,'motion');
+      n.value=number(raw.value,0,100,'value');
       const [minW,minH]=mins[n.type];
       n.w=number(raw.w,minW,doc.width,'width');
       n.h=number(raw.h,minH,doc.height,'height');
       n.x=number(raw.x,0,doc.width-n.w,'X');
       n.y=number(raw.y,0,doc.height-n.h,'Y');
-      for (const [k,hi] of Object.entries({opacity:100,borderOpacity:100,shadow:100,radius:240,blur:48,border:4,size:80,value:100})) {
-        n[k]=number(raw[k],k==='size'?10:0,hi,k);
-      }
       doc.nodes.push(n);
     }
     return doc;
@@ -220,6 +231,43 @@
   function remove(doc,id) {
     if (id) doc.nodes=doc.nodes.filter(n=>n.id!==id && n.parent!==id);
   }
+  // A slider's accent and a panel's surface both use fill and opacity.
+  // Only transfer those values when the two controls use them the same way.
+  const roles=[
+    [['panel','input','button'],['fill','opacity','radius','blur','border','borderColor','borderOpacity','shadow']],
+    [['panel'],['lens']],
+    [['text','input','button','slider','switch'],['color','size','weight']],
+    [['text','button','input'],['align']],
+    [['switch','slider'],['fill','opacity']]
+  ];
+  const snapshots=new WeakSet();
+  const sharedStyle=(from,to)=>roles
+    .filter(([kinds])=>kinds.includes(from)&&kinds.includes(to))
+    .flatMap(([,fields])=>fields);
+  function copyStyle(n) {
+    if (!types.includes(n?.type)) return null;
+    const style={type:n.type};
+    try {
+      for (const key of sharedStyle(n.type,n.type)) style[key]=styles[key](n[key]);
+    } catch {return null;}
+    snapshots.add(style);
+    return Object.freeze(style);
+  }
+  function pasteFields(doc,id,style) {
+    if (!Array.isArray(doc?.nodes)||!snapshots.has(style)) return [];
+    const n=find(doc,id);
+    if (!n||isLocked(doc,n)||isHidden(doc,n)) return [];
+    return sharedStyle(style.type,n.type);
+  }
+  const canPasteStyle=(doc,id,style)=>pasteFields(doc,id,style).length>0;
+  function pasteStyle(doc,id,style) {
+    const shared=pasteFields(doc,id,style);
+    if (!shared.length) return false;
+    const n=find(doc,id);
+    const fields=shared.filter(key=>n[key]!==style[key]);
+    for (const key of fields) n[key]=style[key];
+    return fields.length>0;
+  }
   class History {
     constructor(doc) {this.doc=validate(doc); this.past=[]; this.future=[];}
     record(before) {
@@ -239,5 +287,5 @@
     redo() {return this.step(this.future,this.past);}
   }
   Object.assign(PB,{types,typeNames,icons,backgrounds,motions,limits,mins,clamp,clone,frame,newNode,
-    validate,parse,find,group,isHidden,isLocked,exportable,move,alignLayer,resize,positionFrame,insert,duplicate,reorder,regroup,remove,History});
+    validate,parse,find,group,isHidden,isLocked,exportable,move,alignLayer,resize,positionFrame,insert,duplicate,reorder,regroup,remove,copyStyle,canPasteStyle,pasteFields,pasteStyle,History});
 })();
