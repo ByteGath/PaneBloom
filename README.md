@@ -26,7 +26,7 @@ The flower opens the template gallery. The project name opens the file menu. The
 
 ## Settings
 
-![General preferences with interface scale and design options](docs/settings.png)
+![PaneBloom Settings in Graphite with Iris switches, selection and interface size slider](docs/settings-graphite.png)
 
 Open the gear or press **Ctrl+,**. Use **/** to search by setting or option. The editor and Settings start with **Graphite** and **Iris**. Change either in **Appearance** and both update together. Your artwork and exports keep their own colors.
 
