@@ -679,4 +679,114 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
     contained(await box('#board'));
     await unchanged(page,before);
   });
+
+  await t.test('Properties shows the fitted size and restores requested type as the layer grows',async t=>{
+    const page=await pageFor(t,browser);
+    await page.click('[data-pick="game"]');
+    const note=page.locator('#font-fit');
+    const size=()=>page.locator(layer('game')).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(await note.isHidden());
+    await fill(page,prop('size'),32);
+    assert.ok(await size()<32);
+    assert.equal((await get(page,'game')).size,32);
+    assert.match(await note.innerText(),new RegExp('Shown at '+Math.round(await size())+' px'));
+    await fill(page,prop('h'),88);
+    assert.ok(Math.abs(await size()-32)<0.1);
+    assert.ok(await note.isHidden());
+    await page.click('#undo');
+    assert.ok(await note.isVisible());
+    assert.equal(await page.inputValue(prop('size')),'32');
+    await page.reload();
+    await page.click('[data-pick="game"]');
+    assert.ok(await note.isVisible());
+    assert.equal((await get(page,'game')).size,32);
+
+    await page.click('[data-pick=record]');
+    await page.selectOption(prop('icon'),'none');
+    await fill(page,prop('w'),80);
+    await fill(page,prop('size'),32);
+    assert.ok(await note.isHidden());
+    await fill(page,prop('altText'),'🎛 Monitor');
+    assert.match(await note.innerText(),/Shown at 25 px/);
+    await fill(page,prop('text'),'');
+    await fill(page,prop('altText'),'');
+    assert.ok(await note.isHidden());
+    await fill(page,prop('name'),'🎛 Monitor');
+    assert.match(await note.innerText(),/Shown at 25 px/);
+  });
+
+  await t.test('minimum-size web controls keep inner parts inside at large font sizes',async t=>{
+    const editor=await pageFor(t,browser);
+    const sizes=[24,48,80];
+    const {html,expected}=await editor.evaluate(sizes=>{
+      const P=globalThis.PB;
+      const doc=P.frame('Minimum controls',720,536,'midnight');
+      const expected=[];
+      for (const [i,size] of sizes.entries()) {
+        const y=40+i*160, alt=i%2===1;
+        const items=[
+          ['switch',`sw${size}`,{x:40,y,w:86,h:30,size,icon:alt?'gamepad':'mic',on:!alt,text:'Reduce background noise automatically'}],
+          ['slider',`sl${size}`,{x:200,y,w:108,h:40,size,icon:alt?'mic':'gamepad',value:100,text:'Microphone input gain and balance'}],
+          ['button',`btn${size}`,{x:380,y,w:60,h:26,size,icon:alt?'gamepad':'mic',radius:13,on:false,text:'Start recording on device',altText:'Stop recording on device'}],
+          ['text',`txt${size}`,{x:520,y,w:20,h:16,size,icon:alt?'mic':'gamepad',text:'Recording devices and monitoring'}]
+        ];
+        for (const [type,id,props] of items) {
+          doc.nodes.push(P.newNode(type,id,props));
+          expected.push({id,type,text:props.text});
+        }
+      }
+      for (const [i,type] of ['switch','slider','text'].entries()) {
+        const id='iconOnly'+type;
+        doc.nodes.push(P.newNode(type,id,{x:40+i*150,y:452,w:P.mins[type][0],h:48,size:40,icon:'mic',text:''}));
+        expected.push({id,type,text:''});
+      }
+      return {html:P.generate(doc,'html'),expected};
+    },sizes);
+    const page=await editor.context().newPage();
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    t.after(()=>assert.deepEqual(errors,[]));
+    await page.setContent(html);
+    await page.waitForSelector('.pb-scene .pb-control');
+    for (const [width,height] of [[720,536],[360,640]]) {
+      await page.setViewportSize({width,height});
+      await sleepFrame(page);
+      const {sceneW,problems}=await page.evaluate(list=>{
+        const scene=document.querySelector('.pb-scene');
+        const sr=scene.getBoundingClientRect();
+        const inside=(r,o)=>r.left>=o.left-1&&r.right<=o.right+1&&r.top>=o.top-1&&r.bottom<=o.bottom+1;
+        const shown=el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0?r:null;};
+        const bad=[];
+        for (const {id,type,text} of list) {
+          const el=scene.querySelector(`[data-pb-id="${id}"]`),or=el&&shown(el);
+          if (!or) {bad.push(`${id}: missing`);continue;}
+          if (!inside(or,sr)) bad.push(`${id}: outside scene`);
+          if (!(el.textContent||'').includes(text)) bad.push(`${id}: missing label`);
+          if (!text&&el.querySelector('.pb-ink')) bad.push(`${id}: stray caption`);
+          const icon=el.querySelector('.pb-glyph'),ir=icon&&shown(icon);
+          if (!ir||!inside(ir,or)) bad.push(`${id}: icon`);
+          for (const sel of type==='switch'?['.pb-pill']:type==='slider'?['.pb-value','input[type="range"]']:[]) {
+            const part=el.querySelector(sel),pr=part&&shown(part);
+            if (!pr) bad.push(`${id}: missing ${sel}`);
+            else if (!inside(pr,or)) bad.push(`${id}: ${sel}`);
+          }
+        }
+        return {sceneW:sr.width,problems:bad};
+      },expected);
+      assert.ok(Math.abs(sceneW-width)<=1,`${width}x${height} scene width ${sceneW}`);
+      assert.deepEqual(problems,[],`${width}x${height}`);
+    }
+    await page.evaluate(()=>{window.__pbChanges=[];document.addEventListener('panebloom:change',e=>window.__pbChanges.push([e.detail.id,e.detail.value]));});
+    const want=[];
+    for (const size of sizes) {
+      const sw=page.locator(`[data-pb-id="sw${size}"]`),was=await sw.getAttribute('aria-checked');
+      await sw.click();
+      assert.equal(await sw.getAttribute('aria-checked'),String(was!=='true'));
+      const sl=page.locator(`[data-pb-id="sl${size}"]`);
+      await sl.locator('input').press('Home');
+      assert.equal(await sl.locator('output').textContent(),'0%');
+      want.push([`sw${size}`,was!=='true'],[`sl${size}`,0]);
+    }
+    assert.deepEqual(await page.evaluate(()=>window.__pbChanges),want);
+  });
 });

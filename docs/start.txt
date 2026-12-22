@@ -1,4 +1,4 @@
-PaneBloom 0.1.5
+PaneBloom 0.1.6
 
 Extract this folder and open PaneBloom.html in a recent Chrome or Edge window.
 The editor is one file. It runs offline without an installer or a server.
@@ -15,6 +15,10 @@ Try it
 
 Press L to find a layer. Try "slider" in Studio mixer. Enter selects the
 first result. Press 2 to zoom to the selection or 0 to fit the artboard.
+
+Small controls may use smaller type to keep the icon, slider or switch
+visible. Check Properties > Typography for the fitted size. Enlarging
+the layer restores your requested size.
 
 To align a layer, use the six buttons under Properties > Layout. A nested
 control aligns within its panel. A panel aligns to the artboard and moves

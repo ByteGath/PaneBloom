@@ -64,7 +64,7 @@
   ];
   for (const [group,title,binding] of shortcuts) rows.push(['keys',group,'',title,'',{key:binding}]);
   rows.push(
-    ['about','PaneBloom','', 'Version','Offline editor · MIT license · ByteGath',{key:'0.1.5'}],
+    ['about','PaneBloom','', 'Version','Offline editor · MIT license · ByteGath',{key:'0.1.6'}],
     ['about','Your data','', 'Offline by design','The editor makes no network requests. Your draft and preferences stay in this browser. Save a design file before clearing site data.','note'],
     ['about','Your data','', 'Preview','Controls change local values. No recording, device access or background services are started.','note'],
     ['about','Exports','', 'Web and desktop','HTML and React render the glass effect in a browser. WPF and Avalonia use native controls and tinted vector surfaces. Connect the generated views to your own application logic.','note']

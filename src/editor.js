@@ -291,9 +291,18 @@
     if (!doc().nodes.length||!s) s+='<p class="empty-caption">'+(term?'No matching layers':'Add a component above to begin.')+'</p>';
     layers.innerHTML=s;
   }
+  function syncFontSize() {
+    const note=$('font-fit'),n=current();
+    if (!note||!n) return;
+    const {size}=P.controlMetrics(n);
+    const text=size<n.size?'Shown at '+size+' px. Enlarge the layer to use '+n.size+' px.':'';
+    if (note.textContent!==text) note.textContent=text;
+    note.hidden=!text;
+  }
   function properties(reset=false) {
     const top=reset?0:inspector.scrollTop;
     inspector.innerHTML=P.inspector(doc(),selected);
+    syncFontSize();
     inspector.scrollTop=top;
   }
   function choose(id) {
@@ -398,6 +407,7 @@
     } else if (key==='x'||key==='y') P.move(doc(),n.id,key==='x'?value:n.x,key==='y'?value:n.y);
     else (n||doc())[key]=value;
     syncPaired(key,(n||doc())[key],el);
+    if (['size','icon','text','altText','name','w','h','border'].includes(key)) syncFontSize();
     if (key==='name'||key==='parent'||(!layerSearch.hidden && (key==='text'||key==='altText'))) drawLayers();
     if (n?.type==='panel') {
       const kind=P.materialKind(n);
@@ -553,7 +563,7 @@
       const now=P.find(doc(),id);
       Object.assign(now,P.find(before,id));
       P.resize(doc(),now,edge,mx,my);
-      refreshLayerData(now);
+      refreshLayerData(now);syncFontSize();
     }
     syncGeometry();syncFrame();
   }

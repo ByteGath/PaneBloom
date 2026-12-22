@@ -49,6 +49,40 @@ test('zoom bounds include visible outlying controls and respect inherited visibi
   assert.equal(PB.selectionBounds(doc, 't1'), null);
 });
 
+test('small controls fit type without replacing the requested size', () => {
+  for (const type of ['slider','switch','text','button','input']) {
+    const [w,h] = PB.mins[type];
+    const n = node(type, 'example', {w,h,icon: type==='input'?'none':'mic',size: 40});
+    const original = PB.clone(n);
+    const fit = PB.controlMetrics(n);
+    assert.ok(fit.size>=10 && fit.size<40);
+    assert.deepEqual(n, original);
+    n.w=360;
+    n.h=110;
+    assert.equal(PB.controlMetrics(n).size, 40);
+  }
+});
+
+test('icon-only layers keep their size without reserving room for a missing label', () => {
+  const icon = node('text','audio',{text:'',icon:'mic',size:24,w:40,h:60});
+  assert.equal(PB.controlMetrics(icon).size,24);
+  assert.equal(PB.controlMetrics(icon).iconSpace,40);
+  icon.text='Microphone';
+  assert.ok(PB.controlMetrics(icon).size<24);
+});
+
+test('button sizing covers the active label and the layer-name fallback', () => {
+  const n = node('button','act',{w:80,h:48,size:32,text:'Go',altText:'OK'});
+  assert.equal(PB.controlMetrics(n).size,32);
+  for (const label of ['🎛 Monitor','✅ Ready','⚠️ Warning','❤️ Love']) {
+    n.altText=label;
+    assert.equal(PB.controlMetrics(n).size,25);
+  }
+  n.altText=n.text='';
+  n.name='🎛 Monitor';
+  assert.equal(PB.controlMetrics(n).size,25);
+});
+
 test('valid round trip strips BOM, normalizes hex, and drops unknown fields', () => {
   const raw = sampleDoc();
   raw.extra = {nested: true};

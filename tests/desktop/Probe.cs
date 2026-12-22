@@ -50,7 +50,7 @@ internal static class Probe
         var toggles = children.OfType<ToggleButton>().ToArray();
         var inputs = children.OfType<TextBox>().ToArray();
         var labels = children.OfType<TextBlock>().ToArray();
-        var renderedText = RenderedText(frame).ToArray();
+        var renderedText = Rendered(frame).OfType<TextBlock>().ToArray();
         int i = 0, j = 0, k = 0;
         foreach (var n in nodes)
         {
@@ -61,6 +61,7 @@ internal static class Probe
             {
                 case "slider":
                     var s = sliders[i++];
+                    CheckThumb(frame, s, n);
                     double start = n.GetProperty("value").GetInt32();
                     if (s.Minimum != 0 || s.Maximum != 100 || s.Value != start) Fail(n);
                     s.Value = start >= 50 ? 13 : 76;
@@ -96,26 +97,39 @@ internal static class Probe
 
     // Buttons can put text in a control template outside the logical tree.
 #if WINDOWS
-    static IEnumerable<TextBlock> RenderedText(DependencyObject parent)
+    static IEnumerable<ViewElement> Rendered(DependencyObject parent)
     {
-        if (parent is TextBlock label) yield return label;
+        if (parent is ViewElement item) yield return item;
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (var child in RenderedText(VisualTreeHelper.GetChild(parent, i)))
+            foreach (var child in Rendered(VisualTreeHelper.GetChild(parent, i)))
                 yield return child;
     }
 #else
-    static IEnumerable<TextBlock> RenderedText(Canvas frame) => frame.GetVisualDescendants().OfType<TextBlock>();
+    static IEnumerable<ViewElement> Rendered(ViewElement element) => element.GetVisualDescendants().OfType<ViewElement>();
 #endif
 
     static Rect Bounds(ViewElement element, Canvas frame)
     {
 #if WINDOWS
-        var position = element.TranslatePoint(new Point(), frame);
-        return new Rect(position, element.RenderSize);
+        return element.TransformToAncestor(frame).TransformBounds(new Rect(element.RenderSize));
 #else
         var position = element.TranslatePoint(new Point(), frame) ?? throw new InvalidDataException("Detached control.");
         return new Rect(position, element.Bounds.Size);
 #endif
+    }
+
+    static void CheckThumb(Canvas frame, Slider slider, JsonElement node)
+    {
+        var thumb = Rendered(slider).OfType<Thumb>().Single();
+        var bounds = Bounds(thumb, frame);
+        var x = node.GetProperty("x").GetDouble();
+        var y = node.GetProperty("y").GetDouble();
+        var trackTop = y + node.GetProperty("h").GetDouble() - 22;
+        if (bounds.Width <= 0 || bounds.Height <= 0 ||
+            bounds.Left < x - 1 || bounds.Top < trackTop - 1 ||
+            bounds.Right > x + node.GetProperty("w").GetDouble() + 1 ||
+            bounds.Bottom > y + node.GetProperty("h").GetDouble() + 1)
+            throw new InvalidDataException($"Slider thumb outside the control: {node.GetProperty("id")}");
     }
 
     static bool Displayed(TextBlock label)
@@ -155,14 +169,15 @@ internal static class Probe
             var box = Bounds(label, frame);
             if (box.Height <= 0 || box.Left < x - 1 || box.Right > right + 1 ||
                 box.Top < y - 1 || box.Bottom > bottom + 1 || label.TextWrapping.ToString() != "NoWrap") continue;
-            var parent = label.Parent as Grid;
+            var parent = label.Parent as Grid ?? (label.Parent as Viewbox)?.Parent as Grid;
             if (type == "button" && parent?.Children.OfType<TextBlock>().Count(Displayed) != 1) continue;
             if (node.GetProperty("icon").GetString() != "none")
             {
                 var icon = parent?.Children.OfType<ViewElement>().FirstOrDefault(c => c is Viewbox or Ellipse);
                 if (icon == null) continue;
                 var mark = Bounds(icon, frame);
-                if (mark.Width <= 0 || mark.Left < x - 1 || mark.Right > box.Left + 1) continue;
+                if (mark.Width <= 0 || mark.Height <= 0 || mark.Left < x - 1 || mark.Right > box.Left + 1 ||
+                    mark.Top < y - 1 || mark.Bottom > bottom + 1) continue;
             }
             return;
         }

@@ -49,6 +49,23 @@ narrow.nodes.push(
   P.newNode('button','btnOn',{name:'Action on',x:16,y:280,w:208,h:44,on:true,icon:'check',text:'Start streaming to the selected service',altText:'Stop streaming to the selected service'}),
   P.newNode('button','btnSingle',{name:'Single action',x:16,y:336,w:208,h:40,on:false,icon:'none',text:'Apply settings to every connected microphone',altText:''})
 );
+const minimum=P.frame('Minimum controls',300,340,'midnight');
+for (const [i,type] of ['text','button','slider','switch','input'].entries()) {
+  const [w,h]=P.mins[type];
+  for (const [j,size] of [24,80].entries()) {
+    const id=type+size;
+    minimum.nodes.push(P.newNode(type,id,{
+      x:12+j*144,y:18+i*60,w,h,size,weight:700,radius:8,
+      icon:type==='input'?'none':j?'gamepad':'mic',value:j?100:0,
+      text:'Monitor '+id+' over headphones',on:j===1,altText:'Stop '+id
+    }));
+  }
+}
+minimum.nodes.push(
+  P.newNode('text','smallSymbol',{x:12,y:302,w:36,h:20,icon:'mic',text:'🎛 Monitor',size:18,align:'right',weight:600}),
+  P.newNode('slider','smallLevel',{x:84,y:290,w:120,h:41,icon:'volume',text:'🎛 Level',size:20,value:100}),
+  P.newNode('text','shortLabel',{x:220,y:298,w:58,h:32,icon:'mic',text:'OK',size:16,align:'right'})
+);
 const styled=P.samples.focus();
 const source=P.samples.studio();
 for (const [from,to] of [['panel','panel'],['record','start'],['game','quiet']]) {
@@ -57,7 +74,7 @@ for (const [from,to] of [['panel','panel'],['record','start'],['game','quiet']])
 }
 assert.equal(P.find(styled,'start').text,'Start session');
 assert.equal(P.find(styled,'quiet').on,false);
-const cases={...Object.fromEntries(Object.entries(P.samples).map(([k,f])=>[k,f()])),literal,fallback,narrow,styled};
+const cases={...Object.fromEntries(Object.entries(P.samples).map(([k,f])=>[k,f()])),literal,fallback,narrow,minimum,styled};
 for (const [key,doc] of Object.entries(cases)) {
   const save=(ext,s)=>fs.writeFileSync(path.join(fixtures,key+ext),s,{flag:'wx'});
   save('.json',JSON.stringify(P.exportable(doc)));

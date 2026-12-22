@@ -307,7 +307,8 @@
     const blur = clamp(node.blur, 0, 48, 0);
     const shadow = clamp(node.shadow, 0, 100, 0);
     const radius = pillRadius(node.radius, w, h);
-    const size = clamp(node.size, 10, 80, 14);
+    const metrics = PB.controlMetrics(node);
+    const size = clamp(metrics.size, 10, 80, 14);
     const weight = fontWeight(node.weight);
     const align = textAlign(node.align);
     const fillHex = normalizeHex(node.fill, "#1E293B");
@@ -333,6 +334,9 @@
       shadow,
       radius,
       size,
+      gap: metrics.gap,
+      pad: metrics.pad,
+      iconSpace: metrics.iconSpace,
       weight,
       align,
       fillHex,
@@ -398,29 +402,30 @@
     const labelText = toText(node.text);
     const text = xamlAttr(labelText);
     const hasBox = m.opacity > 0 || m.borderWidth > 0 || m.shadow > 0;
-    const iconSize = Math.round(clamp(Math.min(m.h, m.size * 1.15), 10, 34, 18));
-    const iconGap = labelText.length > 0 ? Math.round(clamp(m.size * 0.4, 8, 12, 10)) : 0;
+    const iconGap = labelText.length > 0 ? Math.min(m.gap, Math.round(clamp(m.size * 0.4, 8, 12, 10))) : 0;
+    const iconSize = Math.min(m.iconSpace, Math.round(clamp(m.size * 1.15, 10, 34, 18)));
     const iconMarkup = renderIconMarkup(node.icon, m.fgBrush, iconSize, target, level + 2, iconGap);
     const a11yAttr =
       !labelText && toText(node.name)
         ? ` AutomationProperties.Name="${xamlAttr(toText(node.name))}"`
         : "";
     const marginAttr = hasBox ? ` Margin="8,0"` : "";
-
-    let content;
-    if (iconMarkup) {
-      const textBlock = `${pad}    <TextBlock Grid.Column="1" x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" ${singleLine} VerticalAlignment="Center"${a11yAttr} />`;
-      content = [
-        ...labelGrid(target, pad + "  ", `HorizontalAlignment="${m.align}" VerticalAlignment="Center"${marginAttr}`),
-        iconMarkup,
-        textBlock,
-        `${pad}  </Grid>`,
-      ];
-    } else {
-      content = [
-        `${pad}  <TextBlock x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" ${singleLine} VerticalAlignment="Center"${marginAttr}${a11yAttr} />`,
-      ];
-    }
+    // A first glyph and ellipsis can be wider than the remaining column in WPF.
+    // Measure normally and scale only a label that really overflows its slot.
+    const room = m.w - (iconMarkup ? iconSize + iconGap : 0) - (hasBox ? 16 + 2 * m.borderWidth : 0);
+    const compact = target === "wpf" && labelText && room < 2.5 * m.size;
+    const slot = iconMarkup ? ' Grid.Column="1"' : marginAttr;
+    const placement = compact ? ` MaxWidth="${num(2.5 * m.size)}"` : slot;
+    const textBlock = `<TextBlock${placement} x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" ${singleLine} VerticalAlignment="Center"${a11yAttr} />`;
+    const label = compact
+      ? `<Viewbox${slot} StretchDirection="DownOnly" HorizontalAlignment="${m.align}" VerticalAlignment="Center">${textBlock}</Viewbox>`
+      : textBlock;
+    const content = iconMarkup ? [
+      ...labelGrid(target, pad + "  ", `HorizontalAlignment="${m.align}" VerticalAlignment="Center"${marginAttr}`),
+      iconMarkup,
+      `${pad}    ${label}`,
+      `${pad}  </Grid>`,
+    ] : [`${pad}  ${label}`];
 
     if (!hasBox) {
       return [
@@ -469,7 +474,7 @@
     const hoverTint = hexWithAlpha(m.colorHex, 0.09, "#000000");
     const pressedTint = hexWithAlpha(m.colorHex, 0.16, "#000000");
     const checkedTint = hexWithAlpha(m.colorHex, 0.12, "#000000");
-    const padX = Math.min(12, Math.floor(m.w / 10));
+    const padX = m.pad;
     const lines = [];
 
     const a11y = offLabel;
@@ -578,7 +583,7 @@
       level + 2,
       8
     );
-    const padX = Math.min(12, Math.floor(m.w / 10));
+    const padX = m.pad;
     const lines = [];
 
     const backdrop = renderButtonShadowBackdrop(m, "avalonia", level);
@@ -659,6 +664,8 @@
     return lines;
   }
 
+  // Give the thumb the same 22px row as the web control. A tall fallback
+  // font in the caption must not take space away from the track.
   function renderWpfSlider(node, allocName, level) {
     const pad = indent(level);
     const m = baseMetrics(node);
@@ -676,10 +683,10 @@
     const lines = [
       `${pad}<Grid Canvas.Left="${num(m.x)}" Canvas.Top="${num(m.y)}" Width="${num(m.w)}" Height="${num(m.h)}">`,
       `${pad}  <Grid.RowDefinitions>`,
-      `${pad}    <RowDefinition Height="Auto" />`,
       `${pad}    <RowDefinition Height="*" />`,
+      `${pad}    <RowDefinition Height="22" />`,
       `${pad}  </Grid.RowDefinitions>`,
-      `${pad}  <Grid Grid.Row="0" Margin="0,0,0,6">`,
+      `${pad}  <Grid Grid.Row="0" VerticalAlignment="Top">`,
       `${pad}    <Grid.ColumnDefinitions>`,
       `${pad}      <ColumnDefinition Width="*" />`,
       `${pad}      <ColumnDefinition Width="Auto" />`,
@@ -771,8 +778,8 @@
     const a11y = labelText.length > 0 ? labelText : toText(node.name);
 
     const lines = [
-      `${pad}<Grid Canvas.Left="${num(m.x)}" Canvas.Top="${num(m.y)}" Width="${num(m.w)}" Height="${num(m.h)}" RowDefinitions="Auto,*">`,
-      `${pad}  <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,4">`,
+      `${pad}<Grid Canvas.Left="${num(m.x)}" Canvas.Top="${num(m.y)}" Width="${num(m.w)}" Height="${num(m.h)}" RowDefinitions="*,22">`,
+      `${pad}  <Grid Grid.Row="0" ColumnDefinitions="*,Auto" VerticalAlignment="Top">`,
       ...controlLabel(node, "avalonia", m, level + 3),
     ];
     lines.push(
@@ -786,21 +793,25 @@
     );
     lines.push(`${pad}    </StackPanel>`);
     lines.push(`${pad}  </Grid>`);
+    // The Fluent template reserves more space above its track than below.
+    // Keep the thumb in its row and clip the surplus hit area.
+    lines.push(`${pad}  <Border Grid.Row="1" ClipToBounds="True">`);
     lines.push(
-      `${pad}  <Slider x:Name="${sliderName}" Grid.Row="1" Minimum="0" Maximum="100" Value="${num(value)}" IsSnapToTickEnabled="True" TickFrequency="1" Orientation="Horizontal" Margin="0,-8,0,-8" VerticalAlignment="Center" Cursor="Hand" AutomationProperties.Name="${xamlAttr(a11y)}">`
+      `${pad}    <Slider x:Name="${sliderName}" Minimum="0" Maximum="100" Value="${num(value)}" IsSnapToTickEnabled="True" TickFrequency="1" Orientation="Horizontal" Margin="0,-15,0,-1" VerticalAlignment="Center" Cursor="Hand" AutomationProperties.Name="${xamlAttr(a11y)}">`
     );
-    lines.push(`${pad}    <Slider.Resources>`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderTrackValueFill" Color="${accent}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="${accent}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="${accent}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderTrackFill" Color="${rail}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="${rail}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderTrackFillPressed" Color="${rail}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderThumbBackground" Color="${thumbFill}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="${thumbFill}" />`);
-    lines.push(`${pad}      <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="${thumbFill}" />`);
-    lines.push(`${pad}    </Slider.Resources>`);
-    lines.push(`${pad}  </Slider>`);
+    lines.push(`${pad}      <Slider.Resources>`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderTrackValueFill" Color="${accent}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="${accent}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="${accent}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderTrackFill" Color="${rail}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="${rail}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderTrackFillPressed" Color="${rail}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderThumbBackground" Color="${thumbFill}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="${thumbFill}" />`);
+    lines.push(`${pad}        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="${thumbFill}" />`);
+    lines.push(`${pad}      </Slider.Resources>`);
+    lines.push(`${pad}    </Slider>`);
+    lines.push(`${pad}  </Border>`);
     lines.push(`${pad}</Grid>`);
     return lines.join("\n");
   }
@@ -994,7 +1005,7 @@
       );
     }
     const textBoxAttrs =
-      `x:Name="${name}" Text="${text}"${placeholderAttrs} Foreground="${m.fgBrush}" CaretBrush="${m.fgBrush}" ` +
+      `x:Name="${name}" Text="${text}" MinHeight="0"${placeholderAttrs} Foreground="${m.fgBrush}" CaretBrush="${m.fgBrush}" ` +
       `Background="${m.bgBrush}" BorderBrush="${m.borderBrush}" BorderThickness="${num(m.borderWidth)}" ` +
       `CornerRadius="${num(m.radius)}" FontSize="${num(m.size)}" FontWeight="${m.weight}" ` +
       `TextAlignment="${m.align}" Padding="${num(padLeft)},0,12,0" VerticalContentAlignment="Center" ` +

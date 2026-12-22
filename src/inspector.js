@@ -87,7 +87,8 @@
       out+=box(P.typeNames[n.type],content);
       out+=box('Typography',pair(num(n,'size','Aa','Font size',10,80,'px'),
         `<select data-prop="weight" aria-label="Font weight">${['Regular','Medium','Semibold','Bold'].map((k,i)=>`<option value="${400+i*100}" ${n.weight===400+i*100?'selected':''}>${k}</option>`).join('')}</select>`)+
-        color(n,'color','Text')+(!['slider','switch'].includes(n.type)?align(n):''));
+        color(n,'color','Text')+(!['slider','switch'].includes(n.type)?align(n):'')+
+        '<footer id="font-fit" role="status" hidden></footer>');
     }
     if (n.type==='panel') {
       const style=P.materialKind(n);

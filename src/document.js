@@ -142,6 +142,28 @@
     const w=Math.max(...nodes.map(n=>n.x+n.w))-x,h=Math.max(...nodes.map(n=>n.y+n.h))-y;
     return {x,y,w,h};
   }
+  // Leave space for the switch, track and widest percentage before sizing a line.
+  // Keep the requested size on the layer so a larger control can use it again.
+  function controlMetrics(n) {
+    const button=n.type==='button',input=n.type==='input',slider=n.type==='slider',toggle=n.type==='switch';
+    const border=button||input?2*n.border:0;
+    const pad=button||input?Math.min(input?14:12,Math.floor(n.w/10)):0;
+    const width=n.w-border-2*pad-(toggle?44:0);
+    const height=n.h-border-(slider?22:0);
+    const gap=Math.min(10,Math.floor(width/10));
+    const icon=input||n.icon==='none'?0:n.icon==='record'?0.8:1.25;
+    const hasText=button||input||Boolean(n.text);
+    const gaps=(icon&&hasText?1:0)+((slider||toggle)&&(icon||hasText)?1:0);
+    // Leave room for the first glyph, an ellipsis and a possible 100% readout.
+    // Emoji and supplementary characters can use a wider fallback font.
+    const labels=button?[n.text||n.name,n.altText]:[n.text];
+    const wide=labels.some(text=>text?.codePointAt(0)>0xffff||/^\p{Extended_Pictographic}/u.test(text));
+    const units=(hasText?(wide?2.5:2):0)+icon+(slider?3:0);
+    const line=units?(width-gaps*gap)/units:n.size;
+    const size=Math.min(n.size,Math.max(10,Math.floor(Math.min(line,height/1.35))));
+    const iconSpace=n.type==='text'&&hasText?width-gap-size:width;
+    return {size,gap,pad,iconSpace};
+  }
   function exportable(data) {
     const doc=validate(data);
     doc.nodes=doc.nodes.filter(n=>!isHidden(doc,n));
@@ -310,5 +332,5 @@
     redo() {return this.step(this.future,this.past);}
   }
   Object.assign(PB,{types,typeNames,icons,backgrounds,motions,limits,mins,clamp,clone,frame,newNode,
-    validate,parse,find,group,isHidden,isLocked,layerList,selectionBounds,exportable,move,alignLayer,resize,positionFrame,insert,duplicate,reorder,regroup,remove,copyStyle,canPasteStyle,pasteFields,pasteStyle,History});
+    validate,parse,find,group,isHidden,isLocked,layerList,selectionBounds,controlMetrics,exportable,move,alignLayer,resize,positionFrame,insert,duplicate,reorder,regroup,remove,copyStyle,canPasteStyle,pasteFields,pasteStyle,History});
 })();
