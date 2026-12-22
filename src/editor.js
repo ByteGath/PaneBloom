@@ -6,22 +6,25 @@
   const app=$('app'), work=$('workspace'), board=$('board'), scene=$('scene');
   const inspector=$('inspector'), layers=$('layers'), dialog=$('dialog');
   const frame=$('selection'), fileMenu=$('file-menu');
-  const draftKey='panebloom.studio.document.v1';
-  let start=P.samples.studio(), invalidDraft=false;
-  try {
-    const saved=localStorage.getItem(draftKey);
-    if (saved) start=P.parse(saved);
-  } catch {invalidDraft=true;}
-  const history=new P.History(start);
+  const drafts=P.createDraftStore();
+  const history=new P.History(drafts.initial||P.samples.studio());
   const doc=()=>history.doc;
   let selected=doc().nodes[0]?.id||'', preview=false, tool='select', space=false;
   let zoom=1, freeZoom=false, panX=0, panY=0;
   let transaction=null, drag=null, format='html', timer=0;
   const current=()=>P.find(doc(),selected);
 
+  let pendingSave=null, lastDownload='', lastSafe=JSON.stringify(doc());
   const {prefs,open:openPrefs,update:updateSetting}=P.createSettings(key=>{
     if (key==='canvas'||key==='reset') zoomFit();
-    if (key==='autosave'||key==='reset') draftStatus();
+    if (key==='autosave'||key==='reset') {
+      if (!prefs.autosave) {
+        drafts.cancel();
+        pendingSave=null;
+        $('draft-options').removeAttribute('aria-busy');
+      }
+      draftStatus();
+    }
     syncButtons();
   });
   let fitMode=prefs.canvas;
@@ -45,23 +48,51 @@
     clearTimeout(timer);el.textContent=text;el.hidden=false;
     timer=setTimeout(()=>el.hidden=true,2700);
   }
-  function status(ok) {
-    $('saved').textContent=ok?'Saved locally':'Save a file to keep edits';
-    $('saved').parentElement.classList.toggle('unsaved',!ok);
+  const draftLabels={
+    saved:'Saved locally',uncertain:'Save not verified',pending:'Saves on next edit',saving:'Saving…',off:'Local draft off',
+    outdated:'Autosave paused',changed:'Autosave paused',unreadable:'Autosave paused',blocked:'Storage unavailable',failed:'Save failed'
+  };
+  function draftStatus(state=drafts.inspect(doc())) {
+    const kind=prefs.autosave?state.kind:'off';
+    const button=$('draft-options');
+    const paused=kind==='unreadable'||kind==='changed'||kind==='outdated';
+    if (button.dataset.state!==kind) {
+      button.dataset.state=kind;
+      $('saved').textContent=draftLabels[kind];
+      button.setAttribute('aria-label','Local draft · '+draftLabels[kind]);
+      button.classList.toggle('unsaved',kind!=='saved');
+      button.title=draftLabels[kind]+' · Review local draft';
+      $('file-button').classList.toggle('draft-warning',paused||['blocked','failed','uncertain'].includes(kind));
+      if (kind==='uncertain') message('Could not verify this save. Open Local draft to download both copies.');
+      if (paused) message('Autosave paused. Open Local draft to review both copies.');
+      if (kind==='failed'||kind==='blocked') message('Browser storage unavailable. Use Save design to keep a file.');
+    }
   }
-  function draftStatus() {
-    if (!prefs.autosave) {status(false);$('saved').textContent='Local draft off';return;}
-    try {
-      const same=localStorage.getItem(draftKey)===JSON.stringify(doc());
-      status(same);
-      if (!same && !invalidDraft) $('saved').textContent='Saves on next edit';
-    } catch {status(false);}
+  async function storeDraft(confirmed) {
+    const body=JSON.stringify(doc());
+    const task=drafts.save(doc(),confirmed);
+    pendingSave=task;
+    $('draft-options').setAttribute('aria-busy','true');
+    const spinner=setTimeout(()=>{
+      if (pendingSave===task) draftStatus({kind:'saving'});
+    },300);
+    const result=await task;
+    clearTimeout(spinner);
+    if (result?.kind==='saved') lastSafe=body;
+    if (pendingSave!==task) return null;
+    pendingSave=null;
+    $('draft-options').removeAttribute('aria-busy');
+    if (result) draftStatus(result.kind==='stale'?undefined:result);
+    return result;
   }
   function persist() {
-    if (!prefs.autosave) {draftStatus();return;}
-    try {localStorage.setItem(draftKey,JSON.stringify(doc()));invalidDraft=false;status(true);}
-    catch {status(false);}
+    if (prefs.autosave) storeDraft();
+    else draftStatus();
   }
+  window.addEventListener('storage',e=>{
+    if (e.key===null||e.key===drafts.key) draftStatus();
+  });
+  window.addEventListener('pageshow',()=>draftStatus());
   function syncButtons() {
     const n=current(), locked=n && P.isLocked(doc(),n);
     document.querySelectorAll('[data-do="undo"]').forEach(b=>b.disabled=preview||!history.past.length);
@@ -102,6 +133,7 @@
   }
   function confirmAction(title,detail,action,proceed) {
     modal(title,'<p>'+esc(detail)+'</p><div class="modal-actions"><button data-do="close">Cancel</button><button class="primary" id="proceed">'+action+'</button></div>');
+    dialog.querySelector('.modal-actions [data-do="close"]').focus();
     $('proceed').onclick=()=>{dialog.close();proceed();};
   }
   function swapDocument(next) {
@@ -492,9 +524,14 @@
         change(d=>{P.remove(d,n.id);return n.parent;});
         if(prefs.tips) message('Layer removed · Undo to restore');
       };
-      const count=P.group(doc(),n.id).length-1;
-      if(prefs.confirmDelete && count>0) {
-        confirmAction('Delete panel?', 'Remove “'+n.name+'” and its '+count+' nested layers? You can undo this action.', 'Delete', erase);
+      const children=P.group(doc(),n.id).filter(item=>item.id!==n.id);
+      const locked=children.filter(item=>item.locked).length;
+      if(children.length && (prefs.confirmDelete || locked)) {
+        const count=children.length;
+        const detail='Remove “'+n.name+'” and '+count+' nested '+(count===1?'layer':'layers')+'? '+
+          (locked?'This includes '+locked+' locked '+(locked===1?'layer. ':'layers. '):'')+
+          'You can undo this action.';
+        confirmAction('Delete panel?',detail,'Delete',erase);
       } else erase();
     }
   }
@@ -552,7 +589,97 @@
   function saveFile() {
     endEdit();
     const d=P.validate(doc());
+    lastDownload=JSON.stringify(d);
     download(P.fileName(d)+'.panebloom.json',JSON.stringify(d,null,2)+'\n','application/json');
+  }
+  function draftOptions(warning='') {
+    const state=drafts.review(doc());
+    const stored=drafts.decode(state.raw);
+    const hasDraft=typeof state.raw==='string';
+    const same=state.kind==='saved';
+    const verified=!['outdated','uncertain','blocked'].includes(state.kind);
+    const describe=d=>{
+      const scale=Math.min(92/d.width,64/d.height);
+      const shot=`width:${d.width*scale}px;height:${d.height*scale}px;background:${P.wallpaper(d.background)}`;
+      return `<div class="draft-design">
+        <span class="draft-name"><strong>${esc(d.name)}</strong>
+          <small>${d.width} × ${d.height} · ${d.nodes.length} ${d.nodes.length===1?'layer':'layers'}</small></span>
+        <div class="draft-preview" aria-hidden="true" inert>
+          <div class="pb-scene" style="${esc(shot)}">${stageHTML(d)}</div>
+        </div>
+      </div>`;
+    };
+    let note=prefs.autosave?'Edits are saved in this browser.':'Autosave is off. Saving a file keeps a separate copy.';
+    if (state.kind==='blocked') note='Browser storage is unavailable. Save the current design as a file.';
+    else if (state.kind==='uncertain') note='The last save could not be verified. Download the available copies before reopening the editor.';
+    else if (state.kind==='outdated') note='This copy and its draft check disagree. Download your work and reopen the editor. If the warning persists, close other tabs and reset the check.';
+    else if (state.kind==='failed') note='The last save failed. Save a file before closing this tab.';
+    else if (hasDraft && !stored) note='This browser has a draft that PaneBloom cannot read. You can download the original data before replacing it.';
+    else if (state.kind==='changed') note=hasDraft?
+      'A different draft was saved outside this tab. Download a copy before switching if you want to keep both.':
+      'The local draft was removed outside this tab. You can save this version as a new draft.';
+    else if (state.kind==='pending' && prefs.autosave) note='The next edit will update the local draft.';
+    modal('Local draft',`
+      <p>${esc(note)}</p>
+      ${warning?`<p class="draft-warning" role="alert">${esc(warning)}</p>`:''}
+      <section class="draft-copy"><h3>Current tab</h3>${describe(doc())}
+        <button class="soft" id="save-current">${icon('save',15)} Save design file</button>
+      </section>
+      ${hasDraft&&!same?`<section class="draft-copy"><h3>${state.kind==='uncertain'?'Before the last save':'Stored in this browser'}</h3>
+        ${stored?describe(stored):'<strong>Unreadable draft</strong>'}
+        <div class="draft-buttons"><button class="soft" id="save-stored">${icon('download',15)} Download copy</button>
+        ${stored&&verified?'<button class="soft" id="open-stored">Open draft</button>':''}</div>
+      </section>`:''}
+      <div class="modal-actions"><button data-do="close">Close</button>
+        ${state.kind==='outdated'?'<button class="soft" id="repair-draft">Reset draft check</button>':''}
+        ${same||!verified?'':`<button class="primary" id="replace-draft">${hasDraft?'Replace local draft':'Save local draft'}</button>`}
+      </div>`);
+    $('save-current').onclick=saveFile;
+    if ($('save-stored')) $('save-stored').onclick=()=>{
+      // A Blob encodes lone UTF-16 surrogates as replacement characters. An
+      // escaped JSON string lets a recovery tool restore even those code units.
+      if (/[\uD800-\uDFFF]/u.test(state.raw)) {
+        download('PaneBloom-draft-backup.json',JSON.stringify(state.raw),'application/json');
+        return;
+      }
+      const name=stored?P.fileName(stored)+'-stored.panebloom.json':'PaneBloom-draft-backup.txt';
+      download(name,state.raw,stored?'application/json':'text/plain');
+    };
+    const refresh=()=>draftOptions('The saved copy changed again. Review it before continuing.');
+    if ($('open-stored')) $('open-stored').onclick=()=>confirmAction('Open the stored draft?',
+      'This replaces the canvas in this tab. Undo brings the previous design back.', 'Open draft', ()=>{
+        const next=drafts.restore(state);
+        if (!next) return refresh();
+        openDocument(next);
+        draftStatus();
+      });
+    if ($('repair-draft')) $('repair-draft').onclick=()=>confirmAction('Reset the draft check?',
+      'Save your copies and close other tabs first. This updates the browser’s record of the stored copy without replacing either design.',
+      'Reset check',async()=>{
+        const result=await drafts.repair(state);
+        draftStatus();
+        if (dialog.open||$('preferences').open) return;
+        if (result.kind==='repaired') draftOptions('Draft check reset. Review the copies before choosing one.');
+        else if (result.kind==='blocked') draftOptions('The browser could not update its draft check.');
+        else refresh();
+      });
+    if ($('replace-draft')) $('replace-draft').onclick=()=>{
+      const save=async()=>{
+        const original=$('dialog-content').firstElementChild;
+        const result=await storeDraft(state);
+        if (!result) return;
+        if ($('dialog-content').firstElementChild!==original || $('preferences').open) return;
+        if (result.kind==='stale') return refresh();
+        if (result.kind==='outdated'||result.kind==='uncertain') return draftOptions();
+        if (result.kind!=='saved') return draftOptions('Could not finish saving. Download the available copies to keep them.');
+        dialog.close();
+        message('Local draft saved');
+      };
+      if (!hasDraft) return save();
+      confirmAction('Replace the local draft?',
+        'The current tab will replace the stored copy. Download the stored copy first if you want to keep it.',
+        'Replace draft',save);
+    };
   }
   $('open-file').addEventListener('change',async e=>{
     const file=e.target.files?.[0];
@@ -607,7 +734,7 @@
     reset:sceneContent,menu:()=>fileOptions(fileMenu.hidden),frame:()=>{choose('');drawer('right');},
     left:()=>drawer(app.dataset.rail==='left'?'':'left'),right:()=>drawer(app.dataset.rail==='right'?'':'right'),
     'close-rail':()=>drawer(''),close:()=>dialog.close(),open:()=>$('open-file').click(),
-    blank:()=>swapDocument(P.samples[prefs.start]()),save:saveFile,export:exportDialog,templates,help,rename,copy,
+    blank:()=>swapDocument(P.samples[prefs.start]()),save:saveFile,drafts:draftOptions,export:exportDialog,templates,help,rename,copy,
     'apply-rename':()=>{
       const value=$('rename').value.trim();
       if (value) {dialog.close();change(d=>{d.name=value;});}
@@ -617,7 +744,10 @@
   };
   document.addEventListener('click',e=>{
     const el=e.target.closest('button,[data-do]');
-    if (!e.target.closest('.file-button')) fileOptions(false);
+    if (!e.target.closest('.file-button')) {
+      if (fileMenu.contains(e.target)) $('file-button').focus();
+      fileOptions(false);
+    }
     if (!el || el.disabled || drag) return;
     const d=el.dataset, key=d.do;
     if (key) {
@@ -705,9 +835,17 @@
   });
   document.addEventListener('keyup',e=>{if(e.key===' '){space=false;syncButtons();}});
   new ResizeObserver(()=>{if(!matchMedia('(max-width:930px)').matches)drawer('');layout();}).observe(work);
+  window.addEventListener('beforeunload',e=>{
+    const changed=drag?.moved || (transaction && JSON.stringify(transaction.before)!==JSON.stringify(doc()));
+    const body=JSON.stringify(doc());
+    const unsaved=prefs.autosave && ['changed','unreadable','outdated','uncertain','failed','blocked'].includes($('draft-options').dataset.state);
+    if (body===lastDownload) return;
+    if (!pendingSave && ((!changed && !unsaved) || body===lastSafe)) return;
+    e.preventDefault();
+    e.returnValue=true;
+  });
   window.addEventListener('pagehide',()=>{if(!drag)endEdit();});
   P.bind(scene);
   render();
-  if (invalidDraft) {status(false);message('Local draft unavailable. Use Save design to keep a copy.');}
-  else persist();
+  persist();
 })();

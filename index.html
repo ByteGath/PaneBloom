@@ -33,6 +33,7 @@
           <hr>
           <button data-do="open"><i data-icon="open"></i>Open design<kbd>Ctrl O</kbd></button>
           <button data-do="save"><i data-icon="save"></i>Save design<kbd>Ctrl S</kbd></button>
+          <button data-do="drafts"><i data-icon="draft"></i>Local draft</button>
           <button data-do="rename"><i data-icon="edit"></i>Rename</button>
           <hr>
           <button data-do="settings"><i data-icon="gear"></i>Settings</button>
@@ -68,7 +69,10 @@
         </div></div>
         <div id="layers"></div>
       </section>
-      <div class="foot"><span class="indicator"></span><span id="saved" role="status">Local draft</span>
+      <div class="foot">
+        <button id="draft-options" data-do="drafts" title="Review local draft">
+          <span class="indicator"></span><span id="saved" role="status">Local draft</span>
+        </button>
         <button class="icon small" data-do="help" title="Help and shortcuts"><i data-icon="help"></i></button></div>
     </aside>
     <div id="shade" hidden data-do="close-rail"></div>
@@ -120,6 +124,7 @@
 <div id="toast" hidden role="status"></div>
 <noscript>PaneBloom needs JavaScript enabled to edit and export controls.</noscript>
 <script src="src/document.js"></script>
+<script src="src/drafts.js"></script>
 <script src="src/art.js"></script>
 <script src="src/examples.js"></script>
 <script src="src/scene.js"></script>

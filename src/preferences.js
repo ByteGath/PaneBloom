@@ -24,10 +24,10 @@
     ['general','Display','scale','Interface size','Adjust the toolbar and side panels. Drag to set a fixed size.',['range',75,125,5,'%']],
     ['general','Display','canvas','Canvas on open','Choose how the artboard fits. Exported dimensions stay the same.',{native:'Actual size · shrink to fit',fit:'Fill available workspace'}],
     ['general','Designs','start','New design','Choose what opens when you select New design.',{blank:'Blank artboard',studio:'Studio mixer',focus:'Focus mode',light:'Daylight'}],
-    ['general','Designs','autosave','Save a local draft','Keep your last edit in this browser. Turning this off leaves the previous draft in place.','switch'],
+    ['general','Designs','autosave','Save a local draft','Keep your last edit in this browser. Turning this off pauses saves in open tabs and keeps the stored copy.','switch'],
     ['general','Designs','tips','Editor tips','Show brief messages when changing tools or replacing the canvas.','switch'],
     ['general','Confirmations','confirmReplace','Replace design','Ask before opening a file or template over a nonempty artboard.','switch'],
-    ['general','Confirmations','confirmDelete','Delete panel','Ask before deleting a panel that contains other controls.','switch'],
+    ['general','Confirmations','confirmDelete','Delete panel','Ask before deleting a panel with children. Locked children always require confirmation.','switch'],
 
     ['appearance','Editor colors','theme','Theme','Update the editor and Settings together. Your design keeps its own colors.',{graphite:'Graphite',harbor:'Harbor',ink:'Ink'}],
     ['appearance','Editor colors','accent','Accent','Use the same accent for selections, controls and primary actions.','swatches'],
@@ -62,7 +62,7 @@
   ];
   for (const [group,title,binding] of shortcuts) rows.push(['keys',group,'',title,'',{key:binding}]);
   rows.push(
-    ['about','PaneBloom','', 'Version','Offline editor · MIT license · ByteGath',{key:'0.1.1'}],
+    ['about','PaneBloom','', 'Version','Offline editor · MIT license · ByteGath',{key:'0.1.2'}],
     ['about','Your data','', 'Offline by design','The editor makes no network requests. Your draft and preferences stay in this browser. Save a design file before clearing site data.','note'],
     ['about','Your data','', 'Preview','Controls change local values. No recording, device access or background services are started.','note'],
     ['about','Exports','', 'Web and desktop','HTML and React render the glass effect in a browser. WPF and Avalonia use native controls and tinted vector surfaces. Connect the generated views to your own application logic.','note']
@@ -143,6 +143,18 @@
       apply(resizePage);
       onChange(k);
     }
+    // Turning off autosave protects the draft in already-open editor tabs too.
+    window.addEventListener('storage',event=>{
+      if (event.key!==key && event.key!==null) return;
+      try {
+        const value=JSON.parse(localStorage.getItem(key))?.autosave??defaults.autosave;
+        if (valid('autosave',value) && prefs.autosave!==value) {
+          prefs.autosave=value;
+          sync();
+          onChange('autosave');
+        }
+      } catch { /* Keep this tab's setting if storage is unavailable. */ }
+    });
 
     function control(k,label,kind) {
       const id=prefId(k);

@@ -11,7 +11,10 @@ const root = path.resolve(__dirname,'..');
 const tmp = path.join(root,'.local','verify');
 const target = pathToFileURL(process.env.PANEBLOOM_ENTRY || path.join(root,'dist','PaneBloom.html')).href;
 const executablePath = process.env.PANEBLOOM_BROWSER;
-const fresh = page => page.evaluate(()=>JSON.parse(localStorage.getItem('panebloom.studio.document.v1')));
+const fresh = async page => {
+  await page.locator('#draft-options[aria-busy="true"]').waitFor({state:'detached'});
+  return page.evaluate(()=>JSON.parse(localStorage.getItem('panebloom.studio.document.v1')));
+};
 const get = async (page,id) => (await fresh(page)).nodes.find(n=>n.id===id);
 const layer = id=>'#scene [data-pb-id="'+id+'"]';
 const prop = key=>'#inspector [data-prop="'+key+'"]';

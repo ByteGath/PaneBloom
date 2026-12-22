@@ -1,4 +1,4 @@
-PaneBloom 0.1.1
+PaneBloom 0.1.2
 
 Extract this folder and open PaneBloom.html in a recent Chrome or Edge window.
 The editor is one file. It runs offline without an installer or a server.
@@ -29,8 +29,10 @@ to all four formats. The .jsx file needs a React build. .xaml and .axaml are
 view fragments for WPF and Avalonia. They require a host application. Native
 exports use tint instead of lens refraction and backdrop blur.
 
-The editor keeps one local draft when the browser permits it. Save a design
-file before moving the editor or clearing browser data. Keep private text out
-of exported demos and use a plain text editor to inspect generated code.
+The editor keeps one local draft when the browser permits it. If autosave
+pauses, click the save status under Layers or choose Local draft from the
+design menu. Download your current design and the stored copy before you
+choose one. Save a file before moving the editor or clearing browser data.
+Keep private text out of shared demos.
 
 Original project by ByteGath. MIT license.

@@ -11,7 +11,7 @@ await mkdir(resolve(root,'dist'),{recursive:true});
 const name='PaneBloom.html';
 const src=await read('index.html');
 const scripts=[...src.matchAll(/<script src="(src\/[a-z]+\.js)"><\/script>/g)];
-assert.deepEqual(scripts.map(m=>m[1]), ['document','art','examples','scene','icons','native','export','inspector','preferences','editor'].map(s=>'src/'+s+'.js'));
+assert.deepEqual(scripts.map(m=>m[1]), ['document','drafts','art','examples','scene','icons','native','export','inspector','preferences','editor'].map(s=>'src/'+s+'.js'));
 const script=(await Promise.all(scripts.map(m=>read(m[1])))).join('\n').replace(/<\/script/ig,'<\\/script');
 const hash=createHash('sha256').update(script).digest('base64');
 const sheet=await read('src/editor.css')+'\n'+await read('src/preferences.css');

@@ -30,6 +30,24 @@ Select a layer and look under **Properties → Layout**. The first three buttons
 
 A control inside a panel aligns to that panel. Moving a panel keeps its controls together and stops at the artboard boundary. The alignment buttons never resize a layer or change its text alignment. Undo works one move at a time.
 
+## Recover a local draft
+
+Click the save status at the bottom of Layers or open **Local draft** from the design menu. If autosave is paused, compare the canvas in this tab with the copy in browser storage.
+
+- **Save design file** downloads the current canvas. **Download copy** keeps a separate copy of the stored data, even when the editor cannot read it.
+- **Open draft** loads a readable stored copy into this tab. **Replace local draft** saves this tab's design over the copy you reviewed. If another tab changed it in the meantime, review the new copy first.
+- If a draft is out of sync, save both copies, close other editor tabs and reopen the editor. If it still disagrees with the browser’s record, **Reset draft check** reconnects the record to the stored copy. It does not replace either design.
+- If you see **Save not verified**, keep both downloads before reopening. One contains the design from before the save.
+
+<details>
+<summary>Compare the two copies</summary>
+
+![The Local draft dialog with a separate thumbnail and download for each copy](docs/local-draft.png)
+
+</details>
+
+Deleting a panel that contains locked layers always asks for confirmation. You can undo the deletion.
+
 ## Settings
 
 ![PaneBloom Settings in Graphite with Iris switches, selection and interface size slider](docs/settings-graphite.png)
@@ -51,7 +69,7 @@ Appearance, keyboard steps, snapping, layer grouping and export preferences are 
 
 The web exports include local interaction state. Toggle buttons can change labels, switches flip, text inputs accept editing and sliders change value. Native exports use platform controls. You provide application actions such as starting a recording.
 
-## Scope of 0.1.1
+## Scope of 0.1.2
 
 - One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
 - The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.
@@ -60,7 +78,7 @@ The web exports include local interaction state. Toggle buttons can change label
 
 ## Privacy
 
-One draft is saved in browser storage when available and enabled. It can differ between browsers and file locations. Keep a design file before moving the editor or clearing browser data. Preview inputs stay in memory and are discarded when you leave Preview. Design values, including the starting text for an input, are part of exported code. Use sample values for demos.
+One draft is saved in browser storage when available and enabled. The draft stays in local storage. A separate revision number and content fingerprint in IndexedDB help detect competing saves across open tabs. The editor works without a network connection. It can differ between browsers and file locations. Keep a design file before moving the editor, updating an old copy or clearing browser data. Older versions do not participate in cross-tab coordination. Preview inputs stay in memory and are discarded when you leave Preview. Design values, including the starting text for an input, are part of exported code. Use sample values for demos.
 
 Only open designs from sources you trust. Imported JSON is validated before replacing a project. Treat code and XAML from any other source as executable and review it before use.
 
