@@ -1,0 +1,32 @@
+PaneBloom 0.1.0
+
+Extract this folder and open PaneBloom.html in a recent Chrome or Edge window.
+The editor is one file. It runs offline without an installer or a server.
+
+Try it
+
+1. Select the glass panel. Move the Lens slider and change the tint.
+2. Click Game audio in the canvas to change its label or initial level.
+3. Press P for preview. Drag the sliders and click the switch or button.
+   This is a simulation. It does not record audio, start OBS or touch a device.
+4. Press Esc to return to the design. Use Ctrl+S to save an editable JSON file.
+5. Use Export code for HTML, React, WPF or Avalonia. Open the HTML export
+   in a browser to see the controls without the editor.
+
+The flower opens templates. Click the project title for the file menu.
+Use the gear or Ctrl+, to open Settings. Press / there to search.
+Under General, choose a fixed interface size from 75% to 125% or leave
+automatic sizing on for a denser workspace on large displays. 0 fits the
+artboard to the workspace and 1 shows its original size. Press ? in
+Design mode to see the other keyboard shortcuts.
+
+The examples folder contains three editable designs and one screen exported
+to all four formats. The .jsx file needs a React build. .xaml and .axaml are
+view fragments for WPF and Avalonia. They require a host application. Native
+exports use tint instead of lens refraction and backdrop blur.
+
+The editor keeps one local draft when the browser permits it. Save a design
+file before moving the editor or clearing browser data. Keep private text out
+of exported demos and use a plain text editor to inspect generated code.
+
+Original project by ByteGath. MIT license.

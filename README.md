@@ -1,0 +1,70 @@
+# PaneBloom
+
+Design a control panel, try it and export editable code for the browser or a desktop app. PaneBloom runs from a local HTML file. The editor needs no account, server, package installation or internet connection.
+
+![PaneBloom editing a studio mixer](docs/editor.png)
+
+## First run
+
+Open **PaneBloom.html** from the portable package, or open [index.html](index.html) directly from a source checkout in a recent Chrome or Edge browser. Keep the source folders together when using index.html. The single-file build travels on its own.
+
+1. Click the mixer panel and move **Lens**. Select a slider and edit its label or starting level.
+2. Drag a component onto the artboard. Drag the selection handles to resize it. Use the layers list to select, hide, lock or reorder an item.
+3. Press **P** to try the controls. **Esc** takes you back to the design. Preview values reset when you leave. The studio example never records audio or starts another app.
+4. Use **Save design** or **Ctrl+S** to keep an editable `.panebloom.json` file. Use **Export code** to get the finished view.
+
+The flower opens the template gallery. The project name opens the file menu. The three [sample designs](examples) use only synthetic content.
+
+## Settings
+
+![General preferences with interface scale and design options](docs/settings.png)
+
+Open the gear or press **Ctrl+,**. Use **/** to search by setting or option. Automatic sizing keeps tools at 100% below 1,600 CSS pixels of window width, 90% from 1,600 and 85% from 2,200. Set a fixed size from 75–125% if you prefer. The canvas starts at actual size and shrinks when needed. Press **0** to fit the available space or **1** for 100%.
+
+Appearance, keyboard steps, snapping, layer grouping and export preferences are local to the browser. Restoring settings leaves the design and saved draft alone. Press **?** in Design mode for shortcuts.
+
+## Using the output
+
+| Target | How to use it |
+| --- | --- |
+| HTML | Open the page offline. Listen for `panebloom:change` on the document. The event’s `detail` carries `id` and `value`. |
+| React | Import the default `PaneBloomView` component into a JSX project with React. Pass `onValueChange={(id, value) => handleChange(id, value)}` to receive changes. |
+| WPF | Place the exported Viewbox in a WPF Window or UserControl. Connect named controls to your application logic. |
+| Avalonia | Place the exported Viewbox in an Avalonia view with a control theme such as Fluent. Use the exported names to connect controls. |
+
+The web exports include local interaction state. Toggle buttons can change labels, switches flip, text inputs accept editing and sliders change value. Native exports use platform controls. You provide application actions such as starting a recording.
+
+## Scope of 0.1.0
+
+- One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
+- The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.
+- The original web lens displaces the built-in artwork around the panel edge. Built-in backgrounds never read screen contents. Native exports preserve vector artwork and translucent panels, with platform-specific control styling. They omit web refraction, backdrop blur and motion presets.
+- The editor reopens its [JSON document format](docs/format.md). It does not parse arbitrary HTML, React or XAML into a design. Re-export to a separate file if you have edited generated code.
+
+## Privacy
+
+One draft is saved in browser storage when available and enabled. It can differ between browsers and file locations. Keep a design file before moving the editor or clearing browser data. Preview inputs stay in memory and are discarded when you leave Preview. Design values, including the starting text for an input, are part of exported code. Use sample values for demos.
+
+Only open designs from sources you trust. Imported JSON is validated before replacing a project. Treat code and XAML from any other source as executable and review it before use.
+
+## Development
+
+Node.js 22 or newer builds the portable file with no additional packages. Python 3.10 or newer packages the examples and license.
+
+```sh
+node scripts/build.mjs
+npm test
+npm run package:local
+```
+
+The optional browser checks require the pinned development packages and a local Chromium or Chrome for Testing executable. Set `PANEBLOOM_BROWSER` to the executable path. Tests run headlessly with temporary profiles and block external page requests.
+
+```sh
+npm ci --ignore-scripts
+npm run test:browser
+npm run test:desktop
+```
+
+The [desktop checks](tests/desktop/README.md) use .NET 10, WPF on Windows, and Avalonia with a headless host. See [verification](docs/verification.md) for the coverage and limits of the first build.
+
+[MIT license](LICENSE) · ByteGath

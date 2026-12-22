@@ -1,0 +1,204 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../src/document.js');
+const PB = globalThis.PB;
+
+const node = (type, id, props = {}) => PB.newNode(type, id, props);
+const layout = doc => doc.nodes.map(n => `${n.id}:${n.parent}`);
+const withMutated = fn => { const d = sampleDoc(); fn(d); return d; };
+
+function sampleDoc() {
+  const doc = PB.frame('Panel Doc', 720, 536, 'iris');
+  doc.nodes.push(
+    node('panel', 'p1', {x: 80, y: 60, w: 300, h: 220, name: 'Main panel'}),
+    node('text', 't1', {parent: 'p1', x: 100, y: 84, text: 'Title'}),
+    node('button', 'b1', {parent: 'p1', x: 100, y: 140, fill: '#a1b2c3'}),
+    node('switch', 'sw1', {x: 420, y: 90, on: true})
+  );
+  return doc;
+}
+
+test('valid round trip strips BOM, normalizes hex, and drops unknown fields', () => {
+  const raw = sampleDoc();
+  raw.extra = {nested: true};
+  raw.nodes[1].injected = 'nope';
+  const parsed = PB.parse('\uFEFF' + JSON.stringify(raw));
+  assert.equal('extra' in parsed, false);
+  assert.equal('injected' in PB.find(parsed, 't1'), false);
+  assert.equal(PB.find(parsed, 'b1').fill, '#A1B2C3');
+  assert.deepEqual(parsed, PB.validate(PB.clone(parsed)));
+  assert.deepEqual(layout(parsed), ['p1:', 't1:p1', 'b1:p1', 'sw1:']);
+});
+
+test('validate rejects bad headers, JSON, IDs, booleans, and parent links', () => {
+  assert.throws(() => PB.parse('{not-json'));
+  const badHeaders = [{version: 2}, {format: 'other'}, {background: 'sunset'}];
+  for (const h of badHeaders) assert.throws(() => PB.validate({...sampleDoc(), ...h}));
+  for (const id of ['', '1abc', 'a-b', 'a'.repeat(41), 'p1']) {
+    assert.throws(() => PB.validate(withMutated(d => { d.nodes[3].id = id; })));
+  }
+  for (const [k, v] of [['on', 'true'], ['on', 1], ['hidden', 0], ['locked', null]]) {
+    assert.throws(() => PB.validate(withMutated(d => { d.nodes[3][k] = v; })));
+  }
+  const badParents = [
+    d => d.nodes.push(node('panel', 'p2', {parent: 'p1'})),
+    d => { d.nodes[3].parent = 'missing'; },
+    d => { d.nodes = [d.nodes[0], d.nodes[3], d.nodes[1]]; },
+    d => { d.nodes[1].parent = 'sw1'; }
+  ];
+  for (const fn of badParents) assert.throws(() => PB.validate(withMutated(fn)));
+});
+
+test('validate rejects color escapes, bad text, and over-limit data', () => {
+  for (const [k, v] of [['fill', '#FFFFFF;color:red'], ['color', 'url(#x)'], ['borderColor', '#fff'], ['fill', 0xffffff]]) {
+    assert.throws(() => PB.validate(withMutated(d => { d.nodes[2][k] = v; })));
+  }
+  for (const [k, v] of [['name', '   '], ['name', 'x'.repeat(65)], ['text', 'a\nb'], ['altText', 'x'.repeat(257)], ['text', 'bad\ud800']]) {
+    assert.throws(() => PB.validate(withMutated(d => { d.nodes[1][k] = v; })));
+  }
+  assert.throws(() => PB.parse(' '.repeat(PB.limits.maxFile + 1)));
+  assert.throws(() => PB.parse(JSON.stringify({...sampleDoc(), note:'é'.repeat(270000)})), /512 KB/);
+  const tooMany = PB.frame('Full');
+  for (let i = 0; i <= PB.limits.maxNodes; i++) tooMany.nodes.push(node('text', `n${i}`));
+  assert.throws(() => PB.validate(tooMany));
+  assert.throws(() => PB.validate({...PB.frame('Small'), width: 239}));
+  assert.throws(() => PB.validate({...PB.frame('Huge'), height: 2401}));
+  for (const fn of [
+    n => { n.x = 720 - n.w + 1; }, n => { n.w = PB.mins.button[0] - 1; },
+    n => { n.blur = 49; }, n => { n.border = 5; }, n => { n.opacity = 101; },
+    n => { n.radius = 241; }, n => { n.size = 9; }, n => { n.value = -1; }
+  ]) assert.throws(() => PB.validate(withMutated(d => fn(PB.find(d, 'b1')))));
+});
+
+test('insert keeps new panels visible and skips hidden or locked panels', () => {
+  const doc = sampleDoc();
+  const p2 = PB.insert(doc, 'panel', 500, 300);
+  assert.equal(doc.nodes.at(-1).id, p2);
+  const inside = PB.insert(doc, 'text', 120, 120);
+  assert.equal(PB.find(doc, inside).parent, 'p1');
+  assert.equal(doc.nodes.indexOf(PB.find(doc, inside)), doc.nodes.indexOf(PB.find(doc, 'b1')) + 1);
+  for (const flag of ['hidden', 'locked']) {
+    const d = withMutated(x => { PB.find(x, 'p1')[flag] = true; });
+    const added = PB.insert(d, 'button', 120, 120);
+    assert.deepEqual([PB.find(d, added).parent, d.nodes.at(-1).id], ['', added]);
+  }
+  assert.doesNotThrow(() => PB.validate(doc));
+});
+
+test('reorder and regroup preserve contiguous child order', () => {
+  const doc = sampleDoc();
+  doc.nodes.push(node('panel', 'p2', {x: 420, y: 200, w: 200, h: 160}), node('text', 't2', {parent: 'p2', x: 436, y: 220}));
+  const initial = layout(doc);
+  PB.reorder(doc, 'p1', 0);
+  PB.regroup(doc, 't1', null);
+  assert.deepEqual(layout(doc), initial);
+  PB.reorder(doc, 'p1', 1);
+  assert.deepEqual(layout(doc), ['sw1:', 'p1:', 't1:p1', 'b1:p1', 'p2:', 't2:p2']);
+  PB.reorder(doc, 'p1', 1);
+  PB.reorder(doc, 't1', 1);
+  PB.reorder(doc, 'sw1', -1);
+  PB.reorder(doc, 't1', 1);
+  assert.deepEqual(layout(doc), ['sw1:', 'p2:', 't2:p2', 'p1:', 'b1:p1', 't1:p1']);
+  PB.regroup(doc, 'sw1', 'p2');
+  PB.regroup(doc, 'b1', '');
+  PB.regroup(doc, 'p1', 'p2');
+  PB.regroup(doc, 't1', 'b1');
+  PB.regroup(doc, 't1', 'missing');
+  assert.deepEqual(layout(doc), ['p2:', 't2:p2', 'sw1:p2', 'p1:', 't1:p1', 'b1:']);
+  assert.doesNotThrow(() => PB.validate(doc));
+});
+
+test('duplicate clones groups, enforces cap, and remove drops descendants', () => {
+  const doc = withMutated(d => { PB.find(d, 'p1').name = 'A'.repeat(64); });
+  const copyId = PB.duplicate(doc, 'p1');
+  const copy = PB.find(doc, copyId);
+  const copyGroup = PB.group(doc, copyId);
+  assert.ok(copy.name.endsWith(' copy') && copy.name.length <= 64);
+  assert.deepEqual([copy.x, copy.y, copyGroup.length, doc.nodes.indexOf(copy)], [98, 78, 3, 3]);
+  assert.ok(copyGroup.slice(1).every(n => n.parent === copyId));
+  const childCopy = PB.duplicate(doc, 't1');
+  assert.equal(PB.find(doc, childCopy).parent, 'p1');
+  PB.remove(doc, childCopy);
+  PB.remove(doc, 'p1');
+  assert.deepEqual(layout(doc).slice(0, 3), [`${copyId}:`, `${copyGroup[1].id}:${copyId}`, `${copyGroup[2].id}:${copyId}`]);
+  assert.doesNotThrow(() => PB.validate(doc));
+  const full = PB.frame('Cap');
+  for (let i = 0; i < PB.limits.maxNodes; i++) full.nodes.push(node('text', `c${i}`));
+  assert.throws(() => PB.duplicate(full, 'c0'));
+});
+
+test('hidden and locked flags propagate and exportable omits hidden panels', () => {
+  const doc = withMutated(d => { Object.assign(PB.find(d, 'p1'), {hidden: true, locked: true}); });
+  assert.deepEqual([PB.isHidden(doc, PB.find(doc, 't1')), PB.isLocked(doc, PB.find(doc, 'b1')), PB.isHidden(doc, PB.find(doc, 'sw1'))], [true, true, false]);
+  assert.deepEqual(layout(PB.exportable(doc)), ['sw1:']);
+  assert.equal(doc.nodes.length, 4);
+  assert.throws(() => PB.exportable({...doc, version: 9}));
+});
+
+test('move clamps groups with unclipped children and resize clamps bounds', () => {
+  const doc = PB.frame('Clamp', 720, 536);
+  doc.nodes.push(
+    node('panel', 'p1', {x: 100, y: 100, w: 200, h: 150}),
+    node('text', 'cL', {parent: 'p1', x: 20, y: 60, w: 100, h: 40}),
+    node('button', 'cR', {parent: 'p1', x: 260, y: 240, w: 120, h: 60})
+  );
+  PB.move(doc, 'p1', -500, -500);
+  assert.deepEqual([PB.find(doc, 'p1').x, PB.find(doc, 'p1').y, PB.find(doc, 'cL').x, PB.find(doc, 'cL').y], [80, 40, 0, 0]);
+  PB.move(doc, 'p1', 999, 999);
+  assert.deepEqual([PB.find(doc, 'p1').x, PB.find(doc, 'p1').y, PB.find(doc, 'cR').x, PB.find(doc, 'cR').y], [440, 336, 600, 476]);
+  const btn = PB.find(doc, 'cR');
+  const [right, bottom] = [btn.x + btn.w, btn.y + btn.h];
+  PB.resize(doc, btn, 'nw', 999, 999);
+  assert.deepEqual([btn.w, btn.h, btn.x + btn.w, btn.y + btn.h], [...PB.mins.button, right, bottom]);
+  PB.resize(doc, btn, 'se', 999, 999);
+  assert.deepEqual([btn.x + btn.w, btn.y + btn.h], [720, 536]);
+  const beforeChild = PB.clone(PB.find(doc, 'cL'));
+  PB.resize(doc, PB.find(doc, 'p1'), 'se', -120, -80);
+  assert.deepEqual(PB.find(doc, 'cL'), beforeChild);
+  PB.positionFrame(doc, 100, 100);
+  assert.deepEqual([doc.width, doc.height], [240, 240]);
+  assert.doesNotThrow(() => PB.validate(doc));
+});
+
+test('resizing the artboard keeps group insets while they fit and avoids pixel drift', () => {
+  const d=sampleDoc();
+  PB.move(d,'p1',0,0);
+  PB.positionFrame(d,500,440);
+  assert.deepEqual([PB.find(d,'t1').x,PB.find(d,'t1').y],[20,24]);
+  const before=PB.clone(d);
+  PB.positionFrame(d,501,441);
+  PB.positionFrame(d,500,440);
+  assert.deepEqual(d,before);
+});
+
+test('duplicate preserves valid Unicode around the layer name limit', () => {
+  for (const count of [54,58]) {
+    const d=sampleDoc();
+    PB.find(d,'p1').name='x'.repeat(count)+'🍟tail';
+    const copy=PB.find(d,PB.duplicate(d,'p1'));
+    assert.ok(copy.name.endsWith(' copy'));
+    assert.doesNotThrow(()=>PB.validate(d));
+  }
+});
+
+test('History handles undo, redo, no-op skip, redo invalidation, and cap', () => {
+  const h = new PB.History(sampleDoc());
+  assert.deepEqual([h.undo(), h.redo(), h.record(PB.clone(h.doc))], [false, false, false]);
+  const b1 = PB.clone(h.doc);
+  PB.find(h.doc, 'sw1').on = false;
+  assert.equal(h.record(b1), true);
+  assert.deepEqual([h.undo(), PB.find(h.doc, 'sw1').on, h.record(PB.clone(h.doc))], [true, true, false]);
+  assert.deepEqual([h.redo(), h.undo()], [true, true]);
+  const b2 = PB.clone(h.doc);
+  PB.find(h.doc, 't1').text = 'Changed';
+  assert.deepEqual([h.record(b2), h.redo()], [true, false]);
+  assert.deepEqual([h.undo(), PB.find(h.doc, 't1').text, h.redo(), PB.find(h.doc, 't1').text], [true, 'Title', true, 'Changed']);
+  for (let i = 0; i < 85; i++) {
+    const prev = PB.clone(h.doc);
+    PB.find(h.doc, 't1').text = `Edit ${i}`;
+    h.record(prev);
+  }
+  let undos = 0;
+  while (h.undo()) undos++;
+  assert.equal(undos, 80);
+});

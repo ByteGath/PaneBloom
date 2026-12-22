@@ -1,0 +1,236 @@
+// No real browser profiles or external network requests are used.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require('playwright-core');
+const esbuild = require('esbuild-wasm');
+
+const root = path.resolve(__dirname,'..');
+const tmp = path.join(root,'.local','verify');
+const target = pathToFileURL(process.env.PANEBLOOM_ENTRY || path.join(root,'dist','PaneBloom.html')).href;
+const executablePath = process.env.PANEBLOOM_BROWSER;
+const fresh = page => page.evaluate(()=>JSON.parse(localStorage.getItem('panebloom.studio.document.v1')));
+const get = async (page,id) => (await fresh(page)).nodes.find(n=>n.id===id);
+const layer = id=>'#scene [data-pb-id="'+id+'"]';
+const prop = key=>'#inspector [data-prop="'+key+'"]';
+const sleepFrame = page=>page.evaluate(()=>new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>res(true)))));
+async function launch(t) {
+  assert(executablePath,'Set PANEBLOOM_BROWSER to the Chrome for Testing or Chromium executable.');
+  const browser=await chromium.launch({executablePath,headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']});
+  t.after(()=>browser.close());
+  await fs.mkdir(tmp,{recursive:true});
+  return browser;
+}
+async function pageFor(t,browser,width=1330,height=810) {
+  const ctx=await browser.newContext({viewport:{width,height},acceptDownloads:true});
+  const errors=[];
+  await ctx.route(/^https?:/,route=>{errors.push('network: '+route.request().url());return route.abort()});
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(4000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260))});
+  t.after(async()=>{await ctx.close();assert.deepEqual(errors,[])});
+  await page.goto(target);
+  await page.waitForSelector('#scene .pb-panel');
+  await sleepFrame(page);
+  return page;
+}
+async function drag(page,x,y,dx,dy) {
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(x+dx,y+dy,{steps:8});
+  await page.mouse.up();await sleepFrame(page);
+}
+async function fill(page,locator,text) {
+  const field=page.locator(locator);
+  await field.fill(String(text));await field.blur();
+}
+async function download(page,selector,name) {
+  const [file]=await Promise.all([page.waitForEvent('download'),page.locator(selector).click()]);
+  const dest=path.join(tmp,name);
+  await file.saveAs(dest);
+  const body=await fs.readFile(dest,'utf8');
+  assert.ok(body.length>200);
+  return {body,suggested:file.suggestedFilename(),dest};
+}
+
+test('portable editor and independent exports', {timeout:120000}, async t=>{
+  const browser=await launch(t);
+  await t.test('keyboard edits, geometry, move group, resize, lock, history, visibility',async t=>{
+    const page=await pageFor(t,browser);
+    assert.equal((await fresh(page)).nodes.length,6);
+    await page.click('#snap');
+    const rect=await page.locator(layer('panel')).boundingBox();
+    const x=rect.x+12,y=rect.y+12;
+    await drag(page,x,y,rect.width/388*30,rect.height/396*22);
+    assert.equal((await get(page,'panel')).x,196);
+    assert.equal((await get(page,'game')).x,226);
+    await page.keyboard.press('Control+z');
+    assert.equal((await get(page,'panel')).x,166);
+    await page.click('#redo');
+    assert.equal((await get(page,'mic')).y,252);
+    const grip=await page.locator('[data-edge="se"]').boundingBox();
+    await drag(page,grip.x+4,grip.y+4,31,33);
+    assert.ok((await get(page,'panel')).w>410);
+    await page.click('[data-pick="game"]');
+    await page.keyboard.press('Shift+ArrowLeft');
+    assert.equal((await get(page,'game')).x,216);
+    await fill(page,prop('w'),207);
+    assert.equal((await get(page,'game')).w,207);
+    await page.click('#layers [data-lock="panel"]');
+    assert.equal(await page.locator('#duplicate').isDisabled(),true);
+    await page.click('#layers [data-lock="panel"]');
+    await page.click('[data-hide="panel"]');
+    assert.equal(await page.locator('#scene .pb-control').count(),0);
+    await page.click('[data-hide="panel"]');
+    await page.click('#duplicate');
+    assert.equal((await fresh(page)).nodes.length,7);
+    await page.keyboard.press('Delete');
+    assert.equal((await fresh(page)).nodes.length,6);
+    await page.click('#undo');
+    await page.reload();await page.waitForSelector('#scene .pb-panel');
+    assert.equal((await fresh(page)).nodes.length,7);
+  });
+  await t.test('insert, drag, group, reorder, change materials and restore',async t=>{
+    const page=await pageFor(t,browser);
+    await page.click('[data-material="frost"]');
+    assert.equal((await get(page,'panel')).fill,'#F1F0FF');
+    await page.click('[data-bg="ember"]');
+    await fill(page,'[data-prop=fill][data-hex]','32cc88');
+    assert.equal((await get(page,'panel')).fill,'#32CC88');
+    await fill(page,prop('blur')+'[type=number]',31);
+    assert.equal((await get(page,'panel')).blur,31);
+    const item=await page.locator('[data-add="text"]').boundingBox();
+    const art=await page.locator('#board').boundingBox();
+    await drag(page,item.x+15,item.y+14,art.x+art.width/2-item.x-15,art.y+art.height/2-item.y-14);
+    assert.equal((await get(page,'n1')).parent,'panel');
+    await page.click('#back');
+    assert.equal((await fresh(page)).nodes.at(-2).id,'n1');
+    await page.selectOption(prop('parent'),'');
+    assert.equal((await get(page,'n1')).parent,'');
+    await page.click('[data-add="input"]');
+    assert.equal((await get(page,'n2')).type,'input');
+    await page.click('#brand');
+    await page.click('[data-sample="blank"]');
+    assert.equal((await fresh(page)).nodes.length,0);
+    await page.click('#undo');
+    assert.equal((await fresh(page)).nodes.length,8);
+    await page.click('#frame-name');
+    await fill(page,prop('width'),840);
+    assert.equal((await fresh(page)).width,840);
+    await page.click('[data-do="zoom-in"]');
+    assert.ok((await page.locator('#board').boundingBox()).width>art.width);
+    await page.click('[data-do="fit"]');
+    await page.click('#pan');
+    const start=await page.locator('#board').boundingBox();
+    await drag(page,start.x+45,start.y+32,21,-14);
+    assert.equal(Math.round((await page.locator('#board').boundingBox()).x-start.x),21);
+  });
+  await t.test('hidden children cannot expose siblings and selection stays accurate', async t=>{
+    const page=await pageFor(t,browser);
+    await page.click('[data-hide="game"]');
+    await page.click('[data-pick="game"]');
+    assert.equal(await page.getAttribute('#layers .selected','data-row'),'game');
+    assert.ok(await page.isHidden('#selection'));
+    await page.click('[data-hide="panel"]');
+    assert.ok(await page.isDisabled('[data-hide="game"]'));
+    await page.click('[data-pick=""]');
+    assert.equal(await page.getAttribute('#layers .selected','data-row'),'');
+    assert.ok(await page.isDisabled('#remove'));
+    await page.click('[data-hide="panel"]');
+    assert.equal(await page.locator(layer('game')).count(),0);
+    assert.equal(await page.locator(layer('mic')).count(),1);
+    await page.click('[data-lock="panel"]');
+    assert.ok(await page.isDisabled('[data-lock="mic"]'));
+  });
+  await t.test('sandbox preview interactions reset, and malformed files leave draft untouched',async t=>{
+    const page=await pageFor(t,browser);
+    await page.click('#preview');
+    const track=page.locator(layer('game')+' input');
+    await track.press('End');
+    assert.equal(await page.textContent(layer('game')+' output'),'100%');
+    await page.click(layer('record'));
+    assert.equal(await page.getAttribute(layer('record'),'aria-pressed'),'true');
+    await page.click(layer('monitor'));
+    assert.equal(await page.getAttribute(layer('monitor'),'aria-checked'),'false');
+    await page.click('[data-do="reset"]');
+    assert.equal(await track.inputValue(),'76');
+    await page.click('#design');
+    const old=await fresh(page);
+    const hostile=structuredClone(old);
+    hostile.nodes[1].fill='url(https://example.invalid/t)';
+    await page.setInputFiles('#open-file',{name:'oops.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(hostile))});
+    await page.waitForSelector('#toast');
+    assert.deepEqual(await fresh(page),old);
+    await page.click('#brand');
+    await page.click('[data-sample="focus"]');
+    await page.click('#preview');
+    await page.fill(layer('topic')+' input','Private preview');
+    await page.click('#design');await page.click('#preview');
+    assert.equal(await page.inputValue(layer('topic')+' input'),'');
+  });
+  await t.test('save, reopen, export HTML/React/XAML and run the rendered web controls', async t=>{
+    const page=await pageFor(t,browser);
+    await page.click('[data-pick="title"]');
+    const literal='Mix <b> & {1} </script>';
+    await fill(page,prop('text'),literal);
+    const saved=await download(page,'.actions [data-do=save]','roundtrip.json');
+    assert.match(saved.suggested,/\.panebloom\.json$/);
+    await page.click('#file-button');await page.click('[data-do=blank]');
+    await page.setInputFiles('#open-file',saved.dest);
+    await page.waitForSelector(layer('title'));
+    assert.deepEqual(await fresh(page),JSON.parse(saved.body));
+    await page.click('#export');
+    const docs={};
+    for (const [kind,extension] of Object.entries({html:'html',react:'jsx',wpf:'xaml',avalonia:'axaml'})) {
+      await page.click('[data-format='+kind+']');
+      const f=await download(page,'[data-do=download]','export.'+extension);
+      assert.ok(f.suggested.endsWith('.'+extension));
+      assert.equal(await page.locator('#source').textContent(),f.body);
+      if(kind==='wpf'||kind==='avalonia') assert.match(f.body,/<Slider /);
+      docs[kind]=f;
+    }
+    const entry=`import React from 'react';
+      import {createRoot} from 'react-dom/client';
+      import View from './export.jsx';
+      createRoot(document.getElementById('root')).render(<View onValueChange={(id,value)=>{ window.last=[id,value] }} />);`;
+    await esbuild.build({stdin:{contents:entry,resolveDir:tmp,loader:'jsx'},outfile:path.join(tmp,'app.js'),bundle:true,
+      platform:'browser',define:{'process.env.NODE_ENV':'"production"'}});
+    await fs.writeFile(path.join(tmp,'react.html'),'<div id="root" style="max-width:720px"></div><script src="app.js"></script>');
+    for(const key of ['html','react']) {
+      await page.goto(pathToFileURL(key==='html'?docs.html.dest:path.join(tmp,'react.html')).href);
+      await page.waitForSelector('.pb-scene .pb-btn');
+      await page.waitForSelector('.pb-panel canvas[data-drawn]');
+      const hasLens=await page.locator('.pb-panel canvas').first().evaluate(canvas=>{
+        const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        return pixels.some((v,i)=>i%4===3 && v>0);
+      });
+      assert.ok(hasLens,key+' has an actual painted edge');
+      assert.equal(await page.locator('.pb-text .pb-ink').textContent(),literal);
+      assert.equal(await page.locator('.pb-control').count(),6);
+      if (key==='html') await page.evaluate(()=>document.addEventListener('panebloom:change',e=>window.last=[e.detail.id,e.detail.value]));
+      await page.click('.pb-btn');
+      assert.deepEqual(await page.evaluate(()=>window.last),['record',true]);
+      assert.equal(await page.locator('.pb-on').isVisible(),true);
+      await page.click('.pb-switch');
+      assert.deepEqual(await page.evaluate(()=>window.last),['monitor',false]);
+      await page.locator('.pb-slider input').first().press('Home');
+      assert.equal(await page.locator('.pb-value').first().textContent(),'0%');
+      assert.deepEqual(await page.evaluate(()=>window.last),['game',0]);
+    }
+  });
+  await t.test('compact layout opens both side panels and export at phone width',async t=>{
+    const page=await pageFor(t,browser,390,844);
+    await page.click('[data-do="left"]');
+    await page.click('[data-pick="record"]');
+    await page.click('[data-do="right"]');
+    await fill(page,prop('text'),'Capture');
+    assert.equal((await get(page,'record')).text,'Capture');
+    await page.click('#shade',{position:{x:15,y:250}});
+    await page.click('#export');
+    assert.equal(await page.locator('#dialog').evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#dialog').isVisible(),false);
+  });
+});

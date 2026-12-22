@@ -1,0 +1,22 @@
+{
+  "name": "panebloom",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local visual editor that exports editable web and desktop controls.",
+  "author": "ByteGath",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package:local": "node scripts/build.mjs && node scripts/examples.mjs && python scripts/package.py",
+    "test": "node --test tests/model.test.cjs tests/exports.test.cjs",
+    "test:browser": "node scripts/build.mjs && node --test tests/browser.test.cjs tests/preferences.test.cjs",
+    "test:desktop": "node scripts/desktop-check.mjs"
+  },
+  "devDependencies": {
+    "esbuild-wasm": "0.27.4",
+    "playwright-core": "1.62.1",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  }
+}
