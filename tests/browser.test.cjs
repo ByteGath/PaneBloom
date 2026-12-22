@@ -532,4 +532,151 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
     await fill(page,prop('w'),61);
     await expectRadiusMax(31);
   });
+
+  const layerRows=page=>page.locator('#layers [data-row]').evaluateAll(rows=>rows.map(row=>row.dataset.row));
+  const picked=page=>page.getAttribute('#layers .selected','data-row');
+  const mixerLayers=['','panel','record','monitor','mic','game','title'];
+  async function search(page,query) {
+    await page.focus('#workspace');
+    await page.keyboard.press('l');
+    assert.equal(await page.getAttribute(':focus','id'),'layer-query');
+    await page.fill('#layer-query',query);
+  }
+  async function unchanged(page,before) {
+    assert.deepEqual(await fresh(page),before);
+    assert.ok(await page.isDisabled('#undo') && await page.isDisabled('#redo'));
+  }
+
+  await t.test('layer search uses type, name and text and keeps the panel for context',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    assert.ok(await page.isHidden('#layer-search'));
+    await page.click('#find-layers');
+    assert.equal(await page.getAttribute(':focus','id'),'layer-query');
+    for (const [query,ids] of [
+      ['  SLIDER  ',['panel','mic','game']],['audio game',['panel','game']],['text mixer',['panel','title']],['.*',[]]
+    ]) {
+      await page.fill('#layer-query',query);
+      assert.deepEqual(await layerRows(page),ids);
+    }
+    assert.match(await page.innerText('#layers'),/No matching layers/);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.inputValue('#layer-query'),'.*');
+    assert.equal(await page.inputValue(prop('name')),'Glass panel');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getAttribute(':focus','id'),'workspace');
+    assert.deepEqual(await layerRows(page),mixerLayers);
+    assert.equal(await picked(page),'panel');
+    await unchanged(page,before);
+    await page.click('[data-pick="title"]');
+    await fill(page,prop('text'),'Cue talkback');
+    await search(page,'talkback');
+    assert.deepEqual(await layerRows(page),['panel','title']);
+  });
+
+  await t.test('Enter picks the first direct match and L ignores text inputs and preview',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    await search(page,'slider');
+    await page.keyboard.press('Enter');
+    assert.ok(await page.isHidden('#layer-search'));
+    assert.deepEqual(await layerRows(page),mixerLayers);
+    assert.equal(await picked(page),'mic');
+    await unchanged(page,before);
+    await page.click('#preview');
+    await page.keyboard.press('l');
+    await page.click('#design');
+    assert.ok(await page.isHidden('#layer-search'));
+    await page.click('[data-pick="title"]');
+    await page.focus(prop('text'));
+    await page.keyboard.press('End');
+    await page.keyboard.press('l');
+    assert.equal(await page.inputValue(prop('text')),'Audio mixerl');
+    assert.ok(await page.isHidden('#layer-search'));
+  });
+
+  await t.test('arrow navigation cannot move or delete the underlying selection',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    await search(page,'slider');
+    for (const key of ['Backspace','Delete','ArrowRight','Control+d']) {
+      await page.focus('#layer-query');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.getAttribute(':focus','data-pick'),'mic');
+      await page.keyboard.press(key);
+      assert.equal(await picked(page),'panel');
+      await unchanged(page,before);
+    }
+    await page.focus('#layer-query');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.getAttribute(':focus','id'),'layer-query');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.getAttribute(':focus','data-pick'),'game');
+    await page.keyboard.press('Enter');
+    assert.equal(await picked(page),'game');
+    assert.ok(await page.isHidden('#layer-search'));
+    await unchanged(page,before);
+  });
+
+  await t.test('search includes hidden and locked controls and clears on a new design',async t=>{
+    const page=await pageFor(t,browser);
+    await page.click('#layers [data-lock="mic"]');
+    await page.click('#layers [data-hide="mic"]');
+    const before=await fresh(page);
+    await search(page,'mic');
+    await page.keyboard.press('Enter');
+    assert.equal(await picked(page),'mic');
+    assert.ok(await page.isDisabled('#zoom-selection'));
+    assert.ok(await page.isDisabled('#remove'));
+    assert.deepEqual(await fresh(page),before);
+    await search(page,'slider');
+    await page.click('#file-button');
+    await page.click('[data-do=blank]');
+    assert.ok(await page.isHidden('#layer-search'));
+    assert.deepEqual(await layerRows(page),['']);
+    await page.click('#undo');
+    assert.deepEqual(await layerRows(page),mixerLayers);
+    assert.deepEqual(await fresh(page),before);
+  });
+
+  await t.test('narrow layout opens the Layers drawer and closes it on selection',async t=>{
+    const page=await pageFor(t,browser,390,844),before=await fresh(page);
+    await search(page,'slider');
+    assert.ok(await page.isVisible('#left'));
+    assert.deepEqual(await layerRows(page),['panel','mic','game']);
+    await page.keyboard.press('Enter');
+    assert.ok(await page.isHidden('#left'));
+    assert.equal(await picked(page),'mic');
+    await unchanged(page,before);
+  });
+
+  await t.test('zoom to selection keeps the label clear of the toolbar and 0 fits the artboard',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    const box=selector=>page.locator(selector).boundingBox();
+    const zoomPct=async()=>parseInt(await page.innerText('#zoom'),10);
+    const initial=await zoomPct(),work=await box('#workspace');
+    function contained(rect) {
+      assert.ok(rect.x>=work.x-1 && rect.x+rect.width<=work.x+work.width+1);
+      assert.ok(rect.y>=work.y-1 && rect.y+rect.height<=work.y+work.height+1);
+    }
+    await search(page,'slider');
+    await page.click('#zoom-selection');
+    const measure=await box('#measure'),toolbar=await box('#canvas-tools');
+    assert.ok(measure.y>=work.y && measure.y+measure.height<=toolbar.y);
+    await page.keyboard.press('Escape');
+    assert.ok(await page.isHidden('#layer-search'));
+    assert.equal(await picked(page),'panel');
+    for (const id of ['mic','record']) {
+      await search(page,id);
+      await page.keyboard.press('Enter');
+      if (id==='mic') await page.click('#zoom-selection');
+      else await page.keyboard.press('2');
+      const rect=await box(layer(id)),zoom=await zoomPct();
+      contained(rect);
+      assert.ok(zoom>initial && zoom<=300);
+      assert.ok(Math.abs(rect.x+rect.width/2-work.x-work.width/2)<=3);
+      assert.ok(Math.abs(rect.y+rect.height/2-work.y-work.height/2+14)<=3);
+    }
+    await page.keyboard.press('0');
+    contained(await box('#board'));
+    await unchanged(page,before);
+  });
 });

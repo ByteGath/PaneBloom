@@ -1,4 +1,4 @@
-PaneBloom 0.1.4
+PaneBloom 0.1.5
 
 Extract this folder and open PaneBloom.html in a recent Chrome or Edge window.
 The editor is one file. It runs offline without an installer or a server.
@@ -12,6 +12,9 @@ Try it
 4. Press Esc to return to the design. Use Ctrl+S to save an editable JSON file.
 5. Use Export code for HTML, React, WPF or Avalonia. Open the HTML export
    in a browser to see the controls without the editor.
+
+Press L to find a layer. Try "slider" in Studio mixer. Enter selects the
+first result. Press 2 to zoom to the selection or 0 to fit the artboard.
 
 To align a layer, use the six buttons under Properties > Layout. A nested
 control aligns within its panel. A panel aligns to the artboard and moves

@@ -20,6 +20,7 @@
     open:'M3 16V6a1.5 1.5 0 0 1 1.5-1.5h5L12 7h7a1.5 1.5 0 0 1 1.5 1.5V10M3 19l2.8-7.8h16L19 19Z',
     code:'m7 7-5 5 5 5m10-10 5 5-5 5M14.5 4l-5 16',
     check:'M4 13l5 5L20 6', cross:'m6 6 12 12M18 6 6 18', plus:'M5 12h14M12 5v14', minus:'M5 12h14',
+    locate:'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M8 9h8v6H8z',
     fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
     frame:'M3 7h18M3 17h18M7 3v18M17 3v18',
     layers:'m3 8 9-5 9 5-9 5ZM3 12l9 5 9-5M3 16l9 5 9-5',

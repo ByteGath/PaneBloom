@@ -119,6 +119,29 @@
   const group=(doc,id)=>id?doc.nodes.filter(n=>n.id===id||n.parent===id):[];
   const isHidden=(doc,n)=>n.hidden||Boolean(n.parent && find(doc,n.parent)?.hidden);
   const isLocked=(doc,n)=>n.locked||Boolean(n.parent && find(doc,n.parent)?.locked);
+  // List layers front to back, with matching children under their panel.
+  function layerList(doc,query) {
+    const terms=query.toLowerCase().trim().split(/\s+/);
+    const matches=n=>{
+      const text=[n.name,typeNames[n.type],n.text,n.altText].join(' ').toLowerCase();
+      return terms.every(term=>text.includes(term));
+    };
+    const rows=[];
+    for (const n of doc.nodes.filter(n=>!n.parent).reverse()) {
+      const children=n.type==='panel'?group(doc,n.id).slice(1).filter(matches).reverse():[];
+      const match=matches(n);
+      if (match||children.length) rows.push({node:n,match});
+      for (const child of children) rows.push({node:child,match:true});
+    }
+    return rows;
+  }
+  function selectionBounds(doc,id) {
+    const nodes=group(doc,id).filter(n=>!isHidden(doc,n));
+    if (!nodes.length) return null;
+    const x=Math.min(...nodes.map(n=>n.x)),y=Math.min(...nodes.map(n=>n.y));
+    const w=Math.max(...nodes.map(n=>n.x+n.w))-x,h=Math.max(...nodes.map(n=>n.y+n.h))-y;
+    return {x,y,w,h};
+  }
   function exportable(data) {
     const doc=validate(data);
     doc.nodes=doc.nodes.filter(n=>!isHidden(doc,n));
@@ -287,5 +310,5 @@
     redo() {return this.step(this.future,this.past);}
   }
   Object.assign(PB,{types,typeNames,icons,backgrounds,motions,limits,mins,clamp,clone,frame,newNode,
-    validate,parse,find,group,isHidden,isLocked,exportable,move,alignLayer,resize,positionFrame,insert,duplicate,reorder,regroup,remove,copyStyle,canPasteStyle,pasteFields,pasteStyle,History});
+    validate,parse,find,group,isHidden,isLocked,layerList,selectionBounds,exportable,move,alignLayer,resize,positionFrame,insert,duplicate,reorder,regroup,remove,copyStyle,canPasteStyle,pasteFields,pasteStyle,History});
 })();

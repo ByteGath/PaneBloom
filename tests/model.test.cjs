@@ -18,6 +18,37 @@ function sampleDoc() {
   return doc;
 }
 
+test('layer search preserves stacking order and keeps the panel for context', () => {
+  const doc = sampleDoc();
+  Object.assign(PB.find(doc, 't1'), {hidden: true, text: 'Órbita nova'});
+  Object.assign(PB.find(doc, 'b1'), {locked: true, altText: 'Play again'});
+  const before = PB.clone(doc);
+  const list = query => PB.layerList(doc, query).map(({node, match}) => [node.id, match]);
+  assert.deepEqual(list(' '), [['sw1', true], ['p1', true], ['b1', true], ['t1', true]]);
+  assert.deepEqual(list('  NOVA   órbita text '), [['p1', false], ['t1', true]]);
+  assert.deepEqual(list('again button'), [['p1', false], ['b1', true]]);
+  assert.deepEqual(list('main panel'), [['p1', true]]);
+  assert.deepEqual(list('again nova'), []);
+  assert.deepEqual(list('.*'), []);
+  assert.deepEqual(doc, before);
+});
+
+test('zoom bounds include visible outlying controls and respect inherited visibility', () => {
+  const doc = sampleDoc();
+  Object.assign(PB.find(doc, 't1'), {x: 12, y: 300, locked: true});
+  Object.assign(PB.find(doc, 'b1'), {x: 430, hidden: true});
+  const before = PB.clone(doc);
+  assert.deepEqual(PB.selectionBounds(doc, 'p1'), {x: 12, y: 60, w: 368, h: 278});
+  assert.deepEqual(PB.selectionBounds(doc, 't1'), {x: 12, y: 300, w: 208, h: 38});
+  assert.equal(PB.selectionBounds(doc, 'b1'), null);
+  assert.equal(PB.selectionBounds(doc, ''), null);
+  assert.equal(PB.selectionBounds(doc, 'missing'), null);
+  assert.deepEqual(doc, before);
+  PB.find(doc, 'p1').hidden = true;
+  assert.equal(PB.selectionBounds(doc, 'p1'), null);
+  assert.equal(PB.selectionBounds(doc, 't1'), null);
+});
+
 test('valid round trip strips BOM, normalizes hex, and drops unknown fields', () => {
   const raw = sampleDoc();
   raw.extra = {nested: true};

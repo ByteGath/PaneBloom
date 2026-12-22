@@ -76,6 +76,15 @@ main {align-items:stretch;min-width:0;min-height:0;position:relative;overflow:hi
 .tile:active {cursor:grabbing}
 .stack {padding:2px 9px 16px;flex:1}
 .stack .heading {padding-left:8px}
+#find-layers[aria-expanded=true] {color:var(--accent-text);background:var(--active)}
+#layer-search {display:flex;align-items:center;gap:4px;border-radius:7px;padding:3px 3px 3px 9px;background:var(--field);margin:0 1px 8px}
+#layer-search:focus-within {outline:2px solid var(--accent);outline-offset:1px}
+#layer-search .icon {flex:none;color:var(--muted)}
+#layer-query {font-size:12px;padding:0;border:0;outline:none;min-width:0;flex:1;background:none}
+#layer-query::placeholder {color:var(--muted)}
+#layer-query::-webkit-search-cancel-button {display:none}
+#match-count {color:var(--accent-text);font-size:11px}
+#match-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #layers {display:flex;flex-direction:column;gap:2px}
 .layer {display:flex;gap:1px;align-items:center;min-height:34px;border-radius:7px;position:relative;color:#c3c4d0}
 .layer:not(.selected):hover {background:var(--hover)}
@@ -255,7 +264,7 @@ dialog.large {width:740px}
 #shade {position:absolute;inset:0;z-index:5;background:#0a0b1075}
 
 @media(max-height:740px){.tile{height:54px;gap:4px}.group{padding:11px 13px;gap:8px}.heading,.right>.heading{min-height:43px}.insert{padding-bottom:12px}.canvas-tools,#preview-note{bottom:12px}}
-@media(max-width:1120px){.left{width:188px}.right{width:246px}.group{padding-inline:12px}.insert{padding-inline:10px}.layer.child{padding-left:11px}.layer.child::before{left:10px}.layer .layer-label{gap:6px;padding-left:7px}.layer-action{width:19px}.top{padding:0 13px;gap:9px}.project{gap:9px}.wordmark{font-size:15px}.actions{gap:1px}.actions .divider{margin:0 4px}}
+@media(max-width:1120px){.left{width:188px}.stack .heading{padding-left:4px}.stack .small{width:24px}.right{width:246px}.group{padding-inline:12px}.insert{padding-inline:10px}.layer.child{padding-left:11px}.layer.child::before{left:10px}.layer .layer-label{gap:6px;padding-left:7px}.layer-action{width:19px}.top{padding:0 13px;gap:9px}.project{gap:9px}.wordmark{font-size:15px}.actions{gap:1px}.actions .divider{margin:0 4px}}
 @media(max-width:930px){
   .top{grid-template-columns:auto auto 1fr}
   .wordmark span,.project .divider {display:none}

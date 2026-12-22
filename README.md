@@ -24,6 +24,12 @@ To follow the demo, open **Studio mixer** and remove **Monitor audio** from the 
 
 The flower opens the template gallery. The project name opens the file menu. The three [sample designs](examples) use only synthetic content. For a single-file build you can move by itself, see [Development](#development).
 
+## Find a layer
+
+Press **L** or click the magnifier beside **Layers**. Search by name, text or component type. In Studio mixer, try `slider` to see both volume controls under their panel, or `game slider` to find just one. Hidden and locked layers stay searchable.
+
+Press **Enter** to select the first match, or use **↑** and **↓** to pick one first. **Esc** closes the search without changing the selection. Press **2** to zoom to the selected layer, including a panel’s visible children. Press **0** to fit the entire artboard.
+
 ## Align a layer
 
 Select a layer and look under **Properties → Layout**. The first three buttons position it horizontally and the last three position it vertically. For example, choose **Center horizontally** and **Center vertically** to put a panel in the middle of the artboard.
@@ -80,7 +86,7 @@ The web exports include local interaction state. Toggle buttons can change label
 
 Long labels stay on one line in WPF and Avalonia. The exported text keeps the full wording while the display uses an ellipsis when space runs out. Allow extra width when a label must remain fully readable in different fonts.
 
-## Scope of 0.1.4
+## Scope of 0.1.5
 
 - One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
 - The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.

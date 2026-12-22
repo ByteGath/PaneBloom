@@ -64,9 +64,17 @@
       </section>
       <section class="stack">
         <div class="heading"><h2>Layers</h2><div class="tools">
+          <button class="icon small" id="find-layers" data-do="find-layers" title="Find layers (L)" aria-keyshortcuts="L" aria-controls="layer-search" aria-expanded="false"><i data-icon="search"></i></button>
+          <button class="icon small" id="zoom-selection" data-do="zoom-selection" title="Zoom to selection (2)" aria-keyshortcuts="2"><i data-icon="locate"></i></button>
           <button class="icon small" id="back" data-do="back" title="Send backward ([)"><i data-icon="down"></i></button>
           <button class="icon small" id="forward" data-do="forward" title="Bring forward (])"><i data-icon="up"></i></button>
         </div></div>
+        <div id="layer-search" hidden>
+          <input id="layer-query" type="search" placeholder="Name, text or type" aria-label="Find layers by name, text or type" aria-controls="layers" autocomplete="off" spellcheck="false" maxlength="160">
+          <span id="match-count" aria-hidden="true"></span>
+          <span id="match-status" role="status"></span>
+          <button class="icon small" data-do="find-layers" title="Close layer search (Esc)"><i data-icon="cross"></i></button>
+        </div>
         <div id="layers"></div>
       </section>
       <div class="foot">
