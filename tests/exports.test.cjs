@@ -154,3 +154,88 @@ test('generated events stay local with no app backend targets', () => {
     for (const m of xaml.matchAll(/\bCommand="([^"]*)"/g)) assert.match(m[1], /^\{x:Static Slider\.(?:Decrease|Increase)Large\}$/);
   }
 });
+
+const XML_ENT = {lt: '<', gt: '>', quot: '"', apos: "'", amp: '&'};
+function decodeXml(value) {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|quot|apos|amp);/gi, (m, e) => {
+    if (e[0] === '#') return String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+    return XML_ENT[e.toLowerCase()] ?? m;
+  });
+}
+
+function xmlTags(xaml, tag) {
+  const clean = xaml.replace(/<!--[\s\S]*?-->/g, '');
+  const re = new RegExp(`<${tag}(?=[\\s/>])([^>]*)>`, 'g');
+  return [...clean.matchAll(re)].map(([, raw]) => {
+    const attrs = {};
+    for (const [, k, v] of raw.matchAll(/([A-Za-z_:][A-Za-z0-9_.:-]*)\s*=\s*"([^"]*)"/g)) {
+      attrs[k] = decodeXml(v);
+    }
+    return attrs;
+  });
+}
+
+test('narrow WPF and Avalonia labels trim with ellipsis without wrapping or losing semantics', () => {
+  const m = {
+    title: 'Recording devices and monitoring preferences',
+    iconTitle: 'Master volume and input device',
+    slider: 'Microphone input gain & balance',
+    sw: 'Reduce background noise automatically',
+    btnOff: 'Start recording on the selected device',
+    btnOn: 'Stop recording on the selected device',
+    btnSingle: 'Apply changes to all channels'
+  };
+  const doc = PB.frame('Narrow labels', 240, 392, 'midnight');
+  doc.nodes.push(
+    node('text', 'title', {name: 'Title', x: 16, y: 16, w: 208, h: 34, size: 22, weight: 600, icon: 'none', text: m.title}),
+    node('text', 'iconTitle', {name: 'Icon title', x: 16, y: 60, w: 208, h: 30, size: 16, weight: 600, icon: 'mixer', text: m.iconTitle}),
+    node('slider', 'sl', {name: 'Gain', x: 16, y: 102, w: 208, h: 56, value: 100, icon: 'volume', text: m.slider}),
+    node('switch', 'sw', {name: 'Monitor', x: 16, y: 172, w: 108, h: 40, size: 24, on: true, icon: 'mic', text: m.sw}),
+    node('button', 'btnAlt', {name: 'Action', x: 16, y: 224, w: 96, h: 44, on: false, icon: 'play', text: m.btnOff, altText: m.btnOn}),
+    node('button', 'btnSingle', {name: 'Single action', x: 16, y: 280, w: 208, h: 40, on: true, icon: 'none', text: m.btnSingle, altText: ''})
+  );
+  const validated = PB.validate(doc);
+  for (const [fmt, swTag] of [['wpf', 'CheckBox'], ['avalonia', 'ToggleSwitch']]) {
+    const xaml = PB.generate(validated, fmt);
+    const textBlocks = xmlTags(xaml, 'TextBlock');
+    const byText = {};
+    for (const [key, expected] of Object.entries(m)) {
+      const hits = textBlocks.filter(t => t.Text === expected);
+      assert.equal(hits.length, 1, `${fmt} expected one TextBlock for ${key}`);
+      const tb = hits[0];
+      assert.equal(tb.TextTrimming, 'CharacterEllipsis', `${fmt} ${key} missing CharacterEllipsis`);
+      assert.ok(tb.TextWrapping === undefined || tb.TextWrapping === 'NoWrap', `${fmt} ${key} must not wrap`);
+      byText[key] = tb;
+    }
+    assert.equal(byText.title['x:Name'], 'title', `${fmt} lost title x:Name`);
+    assert.equal(byText.iconTitle['x:Name'], 'iconTitle', `${fmt} lost iconTitle x:Name`);
+    if (fmt === 'wpf') {
+      assert.equal(byText.btnOn.Visibility, 'Collapsed', 'wpf alternate button label should start collapsed');
+      assert.match(xaml, /<Trigger\b[^>]*Property="IsChecked"[^>]*Value="True"/, 'wpf missing IsChecked trigger');
+    } else {
+      assert.equal(byText.btnOff.Classes, 'offLabel', 'avalonia missing offLabel class');
+      assert.equal(byText.btnOn.Classes, 'onLabel', 'avalonia missing onLabel class');
+      assert.match(xaml, /ToggleButton:checked\b/, 'avalonia missing checked selector');
+    }
+    const slider = xmlTags(xaml, 'Slider').find(s => s['x:Name'] === 'sl_slider');
+    assert.ok(slider, `${fmt} missing slider`);
+    assert.equal(slider.Minimum, '0');
+    assert.equal(slider.Maximum, '100');
+    assert.equal(slider.Value, '100');
+    assert.equal(slider['AutomationProperties.Name'], m.slider);
+    assert.ok(textBlocks.some(t => /^\{Binding Value, ElementName=sl_slider\b/.test(t.Text || '')), `${fmt} missing slider value binding`);
+    const sw = xmlTags(xaml, swTag).find(c => c['x:Name'] === 'sw');
+    assert.ok(sw, `${fmt} missing switch`);
+    assert.equal(sw.IsChecked, 'True');
+    assert.equal(sw['AutomationProperties.Name'], m.sw);
+    const toggles = xmlTags(xaml, 'ToggleButton');
+    const btnAlt = toggles.find(b => b['x:Name'] === 'btnAlt');
+    assert.ok(btnAlt, `${fmt} missing btnAlt`);
+    assert.equal(btnAlt.IsChecked, 'False');
+    assert.equal(btnAlt['AutomationProperties.Name'], m.btnOff);
+    const btnSingle = toggles.find(b => b['x:Name'] === 'btnSingle');
+    assert.ok(btnSingle, `${fmt} missing btnSingle`);
+    assert.equal(btnSingle.IsChecked, 'True');
+    assert.equal(btnSingle['AutomationProperties.Name'], m.btnSingle);
+  }
+});

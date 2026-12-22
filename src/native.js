@@ -375,6 +375,22 @@
     return lines.join("\n");
   }
 
+  // A horizontal StackPanel measures children at infinite width. Reserve the
+  // icon's natural size and give the label only the remaining space.
+  function labelGrid(target, pad, attributes) {
+    const open = `${pad}<Grid ClipToBounds="True" ${attributes}`;
+    if (target === "avalonia") return [`${open} ColumnDefinitions="Auto,*">`];
+    return [
+      `${open}>`,
+      `${pad}  <Grid.ColumnDefinitions>`,
+      `${pad}    <ColumnDefinition Width="Auto" />`,
+      `${pad}    <ColumnDefinition Width="*" />`,
+      `${pad}  </Grid.ColumnDefinitions>`,
+    ];
+  }
+
+  const singleLine = 'TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"';
+
   function renderText(node, target, allocName, level) {
     const pad = indent(level);
     const m = baseMetrics(node);
@@ -393,28 +409,16 @@
 
     let content;
     if (iconMarkup) {
-      const textBlock = `${pad}    <TextBlock Grid.Column="1" x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" TextWrapping="Wrap" VerticalAlignment="Center"${a11yAttr} />`;
-      content =
-        target === "avalonia"
-          ? [
-              `${pad}  <Grid HorizontalAlignment="${m.align}" VerticalAlignment="Center" ColumnDefinitions="Auto,*"${marginAttr}>`,
-              iconMarkup,
-              textBlock,
-              `${pad}  </Grid>`,
-            ]
-          : [
-              `${pad}  <Grid HorizontalAlignment="${m.align}" VerticalAlignment="Center"${marginAttr}>`,
-              `${pad}    <Grid.ColumnDefinitions>`,
-              `${pad}      <ColumnDefinition Width="Auto" />`,
-              `${pad}      <ColumnDefinition Width="*" />`,
-              `${pad}    </Grid.ColumnDefinitions>`,
-              iconMarkup,
-              textBlock,
-              `${pad}  </Grid>`,
-            ];
+      const textBlock = `${pad}    <TextBlock Grid.Column="1" x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" ${singleLine} VerticalAlignment="Center"${a11yAttr} />`;
+      content = [
+        ...labelGrid(target, pad + "  ", `HorizontalAlignment="${m.align}" VerticalAlignment="Center"${marginAttr}`),
+        iconMarkup,
+        textBlock,
+        `${pad}  </Grid>`,
+      ];
     } else {
       content = [
-        `${pad}  <TextBlock x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" TextWrapping="Wrap" VerticalAlignment="Center"${marginAttr}${a11yAttr} />`,
+        `${pad}  <TextBlock x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" ${singleLine} VerticalAlignment="Center"${marginAttr}${a11yAttr} />`,
       ];
     }
 
@@ -465,7 +469,7 @@
     const hoverTint = hexWithAlpha(m.colorHex, 0.09, "#000000");
     const pressedTint = hexWithAlpha(m.colorHex, 0.16, "#000000");
     const checkedTint = hexWithAlpha(m.colorHex, 0.12, "#000000");
-    const padX = Math.round(clamp(m.h * 0.35, 10, 20, 14));
+    const padX = Math.min(12, Math.floor(m.w / 10));
     const lines = [];
 
     const a11y = offLabel;
@@ -501,24 +505,25 @@
       `${pad}        <Border x:Name="StateOverlay" Background="Transparent" CornerRadius="${num(m.radius)}" IsHitTestVisible="False" />`
     );
     lines.push(
-      `${pad}        <StackPanel Orientation="Horizontal" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}">`
+      ...labelGrid("wpf", pad + "        ",
+        'HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}"')
     );
     if (iconMarkup) lines.push(iconMarkup);
 
     if (onLabel.length > 0) {
       lines.push(
-        `${pad}          <TextBlock x:Name="OffText" Text="${xamlAttr(offLabel)}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" VerticalAlignment="Center" />`
+        `${pad}          <TextBlock Grid.Column="1" ${singleLine} x:Name="OffText" Text="${xamlAttr(offLabel)}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" VerticalAlignment="Center" />`
       );
       lines.push(
-        `${pad}          <TextBlock x:Name="OnText" Text="${xamlAttr(onLabel)}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" Visibility="Collapsed" VerticalAlignment="Center" />`
+        `${pad}          <TextBlock Grid.Column="1" ${singleLine} x:Name="OnText" Text="${xamlAttr(onLabel)}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" Visibility="Collapsed" VerticalAlignment="Center" />`
       );
     } else if (offLabel.length > 0) {
       lines.push(
-        `${pad}          <TextBlock Text="${xamlAttr(offLabel)}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" VerticalAlignment="Center" />`
+        `${pad}          <TextBlock Grid.Column="1" ${singleLine} Text="${xamlAttr(offLabel)}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" VerticalAlignment="Center" />`
       );
     }
 
-    lines.push(`${pad}        </StackPanel>`);
+    lines.push(`${pad}        </Grid>`);
     lines.push(`${pad}      </Grid>`);
     lines.push(`${pad}      <ControlTemplate.Triggers>`);
     lines.push(`${pad}        <Trigger Property="IsChecked" Value="True">`);
@@ -573,7 +578,7 @@
       level + 2,
       8
     );
-    const padX = Math.round(clamp(m.h * 0.35, 10, 20, 14));
+    const padX = Math.min(12, Math.floor(m.w / 10));
     const lines = [];
 
     const backdrop = renderButtonShadowBackdrop(m, "avalonia", level);
@@ -614,25 +619,44 @@
     }
     lines.push(`${pad}  </ToggleButton.Styles>`);
 
-    lines.push(`${pad}  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">`);
+    lines.push(...labelGrid("avalonia", pad + "  ", 'VerticalAlignment="Center"'));
     if (iconMarkup) lines.push(iconMarkup);
 
     if (onLabel.length > 0) {
       lines.push(
-        `${pad}    <TextBlock Classes="offLabel" Text="${xamlAttr(offLabel)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" VerticalAlignment="Center" />`
+        `${pad}    <TextBlock Grid.Column="1" ${singleLine} Classes="offLabel" Text="${xamlAttr(offLabel)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" VerticalAlignment="Center" />`
       );
       lines.push(
-        `${pad}    <TextBlock Classes="onLabel" Text="${xamlAttr(onLabel)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" VerticalAlignment="Center" />`
+        `${pad}    <TextBlock Grid.Column="1" ${singleLine} Classes="onLabel" Text="${xamlAttr(onLabel)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" VerticalAlignment="Center" />`
       );
     } else if (offLabel.length > 0) {
       lines.push(
-        `${pad}    <TextBlock Text="${xamlAttr(offLabel)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" VerticalAlignment="Center" />`
+        `${pad}    <TextBlock Grid.Column="1" ${singleLine} Text="${xamlAttr(offLabel)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" VerticalAlignment="Center" />`
       );
     }
 
-    lines.push(`${pad}  </StackPanel>`);
+    lines.push(`${pad}  </Grid>`);
     lines.push(`${pad}</${tag}>`);
     return lines.join("\n");
+  }
+
+  // Give the percentage or toggle its own column. On narrow rows reduce
+  // only the space around the label, keeping the control itself usable.
+  function controlLabel(node, target, m, level) {
+    const pad = indent(level);
+    const toggle = node.type === "switch";
+    const compact = m.w < 140;
+    const iconSize = Math.round(clamp(m.size * 1.05, compact ? 12 : 14, compact ? 15 : 20, 15));
+    const iconGap = compact ? 4 : toggle ? 8 : 6;
+    const icon = renderIconMarkup(node.icon, m.fgBrush, iconSize, target, level + 1, iconGap);
+    const space = toggle ? ` Margin="0,0,${compact ? 5 : 12},0"` : "";
+    const lines = labelGrid(target, pad, `Grid.Column="0" VerticalAlignment="Center"${space}`);
+    if (icon) lines.push(icon);
+    lines.push(
+      `${pad}  <TextBlock Grid.Column="1" Text="${xamlAttr(toText(node.text))}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" ${singleLine} VerticalAlignment="Center" />`,
+      `${pad}</Grid>`
+    );
+    return lines;
   }
 
   function renderWpfSlider(node, allocName, level) {
@@ -646,8 +670,6 @@
     const valueSize = Math.round(clamp(m.size * 0.91, 10, 80, 14));
     const thumbFill = luminance(m.fillHex) > 0.88 ? "#0F172A" : "#FFFFFF";
     const thumbBorder = hexWithAlpha(m.colorHex, 0.35, "#000000");
-    const iconSize = Math.round(clamp(m.size * 1.05, 14, 20, 15));
-    const iconMarkup = renderIconMarkup(node.icon, m.fgBrush, iconSize, "wpf", level + 4, 6);
     const labelText = toText(node.text);
     const a11y = labelText.length > 0 ? labelText : toText(node.name);
 
@@ -662,13 +684,8 @@
       `${pad}      <ColumnDefinition Width="*" />`,
       `${pad}      <ColumnDefinition Width="Auto" />`,
       `${pad}    </Grid.ColumnDefinitions>`,
-      `${pad}    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">`,
+      ...controlLabel(node, "wpf", m, level + 3),
     ];
-    if (iconMarkup) lines.push(iconMarkup);
-    lines.push(
-      `${pad}      <TextBlock Text="${xamlAttr(labelText)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />`
-    );
-    lines.push(`${pad}    </StackPanel>`);
     lines.push(
       `${pad}    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">`
     );
@@ -750,21 +767,14 @@
         : luminance(m.colorHex) < 0.45
           ? m.fillHex
           : "#FFFFFF";
-    const iconSize = Math.round(clamp(m.size * 1.05, 14, 20, 15));
-    const iconMarkup = renderIconMarkup(node.icon, m.fgBrush, iconSize, "avalonia", level + 4, 6);
     const labelText = toText(node.text);
     const a11y = labelText.length > 0 ? labelText : toText(node.name);
 
     const lines = [
       `${pad}<Grid Canvas.Left="${num(m.x)}" Canvas.Top="${num(m.y)}" Width="${num(m.w)}" Height="${num(m.h)}" RowDefinitions="Auto,*">`,
       `${pad}  <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,4">`,
-      `${pad}    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">`,
+      ...controlLabel(node, "avalonia", m, level + 3),
     ];
-    if (iconMarkup) lines.push(iconMarkup);
-    lines.push(
-      `${pad}      <TextBlock Text="${xamlAttr(labelText)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />`
-    );
-    lines.push(`${pad}    </StackPanel>`);
     lines.push(
       `${pad}    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">`
     );
@@ -803,8 +813,6 @@
     const onTrack = m.bgBrush;
     const offTrack = hexWithAlpha(m.colorHex, 0.25, "#FFFFFF");
     const onThumb = luminance(m.fillHex) > 0.85 ? "#0F172A" : "#FFFFFF";
-    const iconSize = Math.round(clamp(m.size * 1.05, 14, 20, 15));
-    const iconMarkup = renderIconMarkup(node.icon, m.fgBrush, iconSize, "wpf", level + 3, 8);
     const labelText = toText(node.text);
     const a11y = labelText.length > 0 ? labelText : toText(node.name);
 
@@ -814,13 +822,8 @@
       `${pad}    <ColumnDefinition Width="*" />`,
       `${pad}    <ColumnDefinition Width="Auto" />`,
       `${pad}  </Grid.ColumnDefinitions>`,
-      `${pad}  <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">`,
+      ...controlLabel(node, "wpf", m, level + 2),
     ];
-    if (iconMarkup) lines.push(iconMarkup);
-    lines.push(
-      `${pad}    <TextBlock Text="${xamlAttr(labelText)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />`
-    );
-    lines.push(`${pad}  </StackPanel>`);
     lines.push(
       `${pad}  <CheckBox x:Name="${switchName}" Grid.Column="1" IsChecked="${isOn ? "True" : "False"}" VerticalAlignment="Center" Cursor="Hand" AutomationProperties.Name="${xamlAttr(a11y)}">`
     );
@@ -866,22 +869,16 @@
     const onTrack = m.bgBrush;
     const offTrack = hexWithAlpha(m.colorHex, 0.25, "#FFFFFF");
     const onThumb = luminance(m.fillHex) > 0.85 ? "#0F172A" : "#FFFFFF";
-    const iconSize = Math.round(clamp(m.size * 1.05, 14, 20, 15));
-    const iconMarkup = renderIconMarkup(node.icon, m.fgBrush, iconSize, "avalonia", level + 3, 8);
     const labelText = toText(node.text);
     const a11y = labelText.length > 0 ? labelText : toText(node.name);
+    const compactWidth = m.w < 140 ? ' MinWidth="0" Width="44"' : "";
 
     const lines = [
       `${pad}<Grid Canvas.Left="${num(m.x)}" Canvas.Top="${num(m.y)}" Width="${num(m.w)}" Height="${num(m.h)}" ColumnDefinitions="*,Auto">`,
-      `${pad}  <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">`,
+      ...controlLabel(node, "avalonia", m, level + 2),
     ];
-    if (iconMarkup) lines.push(iconMarkup);
     lines.push(
-      `${pad}    <TextBlock Text="${xamlAttr(labelText)}" Foreground="${m.fgBrush}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />`
-    );
-    lines.push(`${pad}  </StackPanel>`);
-    lines.push(
-      `${pad}  <ToggleSwitch x:Name="${switchName}" Grid.Column="1" IsChecked="${isOn ? "True" : "False"}" OnContent="" OffContent="" Padding="0" VerticalAlignment="Center" HorizontalAlignment="Right" Cursor="Hand" AutomationProperties.Name="${xamlAttr(a11y)}">`
+      `${pad}  <ToggleSwitch x:Name="${switchName}" Grid.Column="1"${compactWidth} IsChecked="${isOn ? "True" : "False"}" OnContent="" OffContent="" Padding="0" VerticalAlignment="Center" HorizontalAlignment="Right" Cursor="Hand" AutomationProperties.Name="${xamlAttr(a11y)}">`
     );
     lines.push(`${pad}    <ToggleSwitch.Resources>`);
     lines.push(`${pad}      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="${onTrack}" />`);

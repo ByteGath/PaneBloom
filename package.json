@@ -1,6 +1,6 @@
 {
   "name": "panebloom",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "A local visual editor that exports editable web and desktop controls.",
   "author": "ByteGath",

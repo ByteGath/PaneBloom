@@ -8,7 +8,14 @@ using System.Xml;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using ViewElement = System.Windows.FrameworkElement;
+using Ellipse = System.Windows.Shapes.Ellipse;
 #else
+using Avalonia;
+using Avalonia.VisualTree;
+using ViewElement = Avalonia.Controls.Control;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
@@ -43,10 +50,13 @@ internal static class Probe
         var toggles = children.OfType<ToggleButton>().ToArray();
         var inputs = children.OfType<TextBox>().ToArray();
         var labels = children.OfType<TextBlock>().ToArray();
+        var renderedText = RenderedText(frame).ToArray();
         int i = 0, j = 0, k = 0;
         foreach (var n in nodes)
         {
             var type = n.GetProperty("type").GetString();
+            if (type is "text" or "button" or "switch" or "slider")
+                CheckLabel(frame, renderedText, n, type, type == "switch" ? toggles[j] : null);
             switch (type)
             {
                 case "slider":
@@ -82,6 +92,81 @@ internal static class Probe
         if (i != sliders.Length || j != toggles.Length || k != inputs.Length)
             throw new InvalidDataException("Unexpected controls in the export.");
         Console.WriteLine($"PASS {Path.GetFileName(fixture)} {frame.Width}x{frame.Height}, {i} sliders, {j} toggles, {k} inputs");
+    }
+
+    // Buttons can put text in a control template outside the logical tree.
+#if WINDOWS
+    static IEnumerable<TextBlock> RenderedText(DependencyObject parent)
+    {
+        if (parent is TextBlock label) yield return label;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            foreach (var child in RenderedText(VisualTreeHelper.GetChild(parent, i)))
+                yield return child;
+    }
+#else
+    static IEnumerable<TextBlock> RenderedText(Canvas frame) => frame.GetVisualDescendants().OfType<TextBlock>();
+#endif
+
+    static Rect Bounds(ViewElement element, Canvas frame)
+    {
+#if WINDOWS
+        var position = element.TranslatePoint(new Point(), frame);
+        return new Rect(position, element.RenderSize);
+#else
+        var position = element.TranslatePoint(new Point(), frame) ?? throw new InvalidDataException("Detached control.");
+        return new Rect(position, element.Bounds.Size);
+#endif
+    }
+
+    static bool Displayed(TextBlock label)
+    {
+#if WINDOWS
+        return label.Visibility == Visibility.Visible && label.ActualWidth > 0;
+#else
+        return label.IsVisible && label.Bounds.Width > 0;
+#endif
+    }
+
+    static void CheckLabel(Canvas frame, TextBlock[] labels, JsonElement node, string type, ToggleButton? toggle)
+    {
+        var text = node.GetProperty("text").GetString();
+        if (type == "button")
+        {
+            if (string.IsNullOrEmpty(text)) text = node.GetProperty("name").GetString();
+            var alternate = node.GetProperty("altText").GetString();
+            if (node.GetProperty("on").GetBoolean() && !string.IsNullOrEmpty(alternate)) text = alternate;
+        }
+        if (string.IsNullOrEmpty(text)) return;
+        var x = node.GetProperty("x").GetDouble();
+        var y = node.GetProperty("y").GetDouble();
+        var bottom = y + node.GetProperty("h").GetDouble();
+        var right = x + node.GetProperty("w").GetDouble();
+        if (toggle != null) right = Bounds(toggle, frame).Left;
+        if (type == "slider")
+        {
+            var percent = labels.FirstOrDefault(t => t.Text == "%" && t.Parent is StackPanel && Bounds(t, frame).Top >= y &&
+                Bounds(t, frame).Bottom <= bottom && Bounds(t, frame).Left >= x && Bounds(t, frame).Right <= right + 1);
+            if (percent?.Parent is not StackPanel values) Fail(node);
+            else right = Bounds(values, frame).Left;
+        }
+        // One pixel allows for device rounding at the edges.
+        foreach (var label in labels.Where(t => t.Text == text && Displayed(t)))
+        {
+            var box = Bounds(label, frame);
+            if (box.Height <= 0 || box.Left < x - 1 || box.Right > right + 1 ||
+                box.Top < y - 1 || box.Bottom > bottom + 1 || label.TextWrapping.ToString() != "NoWrap") continue;
+            var parent = label.Parent as Grid;
+            if (type == "button" && parent?.Children.OfType<TextBlock>().Count(Displayed) != 1) continue;
+            if (node.GetProperty("icon").GetString() != "none")
+            {
+                var icon = parent?.Children.OfType<ViewElement>().FirstOrDefault(c => c is Viewbox or Ellipse);
+                if (icon == null) continue;
+                var mark = Bounds(icon, frame);
+                if (mark.Width <= 0 || mark.Left < x - 1 || mark.Right > box.Left + 1) continue;
+            }
+            return;
+        }
+        throw new InvalidDataException($"Text outside the available area: {node.GetProperty("id")}");
     }
 
     static void Fail(JsonElement node) =>

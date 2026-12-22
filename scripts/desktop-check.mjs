@@ -39,6 +39,16 @@ literal.nodes[5].text='Test _ this';
 literal.nodes[5].altText='{On}';
 const fallback=P.frame('Single label',420,300,'midnight');
 fallback.nodes.push(P.newNode('button','sample',{name:'Preview',text:'',altText:'',x:40,y:94}));
+const narrow=P.frame('Narrow labels',240,392,'midnight');
+narrow.nodes.push(
+  P.newNode('text','title',{name:'Title',x:16,y:16,w:208,h:34,size:22,weight:600,icon:'none',text:'Audio routing and device settings'}),
+  P.newNode('text','iconTitle',{name:'Icon title',x:16,y:60,w:208,h:30,size:16,weight:600,icon:'mixer',text:'Recording preferences and defaults'}),
+  P.newNode('slider','sl',{name:'Gain',x:16,y:102,w:208,h:56,value:100,icon:'volume',text:'Adjust the gain for the selected device'}),
+  P.newNode('switch','sw',{name:'Monitor',x:16,y:172,w:108,h:40,size:24,on:true,icon:'mic',text:'Reduce background noise automatically'}),
+  P.newNode('button','btnOff',{name:'Action off',x:16,y:224,w:96,h:44,on:false,icon:'play',text:'Record selected microphone',altText:'Stop recording selected microphone'}),
+  P.newNode('button','btnOn',{name:'Action on',x:16,y:280,w:208,h:44,on:true,icon:'check',text:'Start streaming to the selected service',altText:'Stop streaming to the selected service'}),
+  P.newNode('button','btnSingle',{name:'Single action',x:16,y:336,w:208,h:40,on:false,icon:'none',text:'Apply settings to every connected microphone',altText:''})
+);
 const styled=P.samples.focus();
 const source=P.samples.studio();
 for (const [from,to] of [['panel','panel'],['record','start'],['game','quiet']]) {
@@ -47,7 +57,7 @@ for (const [from,to] of [['panel','panel'],['record','start'],['game','quiet']])
 }
 assert.equal(P.find(styled,'start').text,'Start session');
 assert.equal(P.find(styled,'quiet').on,false);
-const cases={...Object.fromEntries(Object.entries(P.samples).map(([k,f])=>[k,f()])),literal,fallback,styled};
+const cases={...Object.fromEntries(Object.entries(P.samples).map(([k,f])=>[k,f()])),literal,fallback,narrow,styled};
 for (const [key,doc] of Object.entries(cases)) {
   const save=(ext,s)=>fs.writeFileSync(path.join(fixtures,key+ext),s,{flag:'wx'});
   save('.json',JSON.stringify(P.exportable(doc)));

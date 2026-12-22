@@ -78,7 +78,9 @@ Appearance, keyboard steps, snapping, layer grouping and export preferences are 
 
 The web exports include local interaction state. Toggle buttons can change labels, switches flip, text inputs accept editing and sliders change value. Native exports use platform controls. You provide application actions such as starting a recording.
 
-## Scope of 0.1.3
+Long labels stay on one line in WPF and Avalonia. The exported text keeps the full wording while the display uses an ellipsis when space runs out. Allow extra width when a label must remain fully readable in different fonts.
+
+## Scope of 0.1.4
 
 - One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
 - The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.

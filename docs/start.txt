@@ -1,4 +1,4 @@
-PaneBloom 0.1.3
+PaneBloom 0.1.4
 
 Extract this folder and open PaneBloom.html in a recent Chrome or Edge window.
 The editor is one file. It runs offline without an installer or a server.
