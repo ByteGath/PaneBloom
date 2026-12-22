@@ -789,4 +789,91 @@ test('portable editor and independent exports', {timeout:120000}, async t=>{
     }
     assert.deepEqual(await page.evaluate(()=>window.__pbChanges),want);
   });
+
+  const countDrafts=page=>page.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    window.__draftWrites=0;
+    Storage.prototype.setItem=function(k,v){
+      if (this===localStorage && k==='panebloom.studio.document.v1') window.__draftWrites++;
+      return set.call(this,k,v);
+    };
+  });
+  const shifted=(doc,dx)=>doc.nodes.map(n=>({...n,x:n.x+dx}));
+
+  await t.test('held arrow moves the group in one undo step and saves once on release',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    await countDrafts(page);
+    for (let i=1;i<=3;i++) {
+      await page.keyboard.down('ArrowRight');
+      assert.equal(await page.inputValue(prop('x')),String(before.nodes[0].x+i));
+    }
+    await page.keyboard.up('ArrowRight');
+    const after=await fresh(page);
+    assert.deepEqual(after.nodes,shifted(before,3));
+    assert.equal(await page.getAttribute(prop('w'),'max'),String(after.width-after.nodes[0].x));
+    assert.equal(await page.evaluate(()=>window.__draftWrites),1);
+    await page.click('#undo'); assert.deepEqual(await fresh(page),before);
+    await page.click('#redo'); assert.deepEqual(await fresh(page),after);
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual((await fresh(page)).nodes,shifted(before,4));
+    await page.click('#undo'); assert.deepEqual(await fresh(page),after);
+    await page.click('#undo'); assert.deepEqual(await fresh(page),before);
+  });
+
+  await t.test('Escape cancels a held arrow move and ignores repeats until release',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    await countDrafts(page);
+    await page.keyboard.down('ArrowRight'); await page.keyboard.down('ArrowRight');
+    assert.equal(await page.inputValue(prop('x')),'168');
+    await page.keyboard.down('Escape');
+    await page.keyboard.down('Escape');
+    await page.keyboard.up('Escape');
+    assert.equal(await picked(page),'panel');
+    assert.equal(await page.inputValue(prop('x')),'166');
+    await page.keyboard.down('ArrowRight');
+    assert.equal(await page.inputValue(prop('x')),'166');
+    await page.keyboard.up('ArrowRight');
+    assert.deepEqual(await fresh(page),before);
+    assert.equal(await page.evaluate(()=>window.__draftWrites),0);
+    assert.ok(await page.isDisabled('#undo'));
+    await page.keyboard.press('ArrowLeft');
+    assert.deepEqual((await fresh(page)).nodes,shifted(before,-1));
+    assert.equal(await page.evaluate(()=>window.__draftWrites),1);
+  });
+
+  await t.test('stale repeats leave another arrow active and blur finishes its move',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    await countDrafts(page);
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.press('Escape');
+    await page.keyboard.down('ArrowDown');
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowDown');
+    await page.keyboard.up('ArrowRight');
+    assert.equal(await page.inputValue(prop('y')),String(before.nodes[0].y+2));
+    await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    await page.keyboard.down('ArrowDown');
+    await page.keyboard.up('ArrowDown');
+    assert.deepEqual((await fresh(page)).nodes,before.nodes.map(n=>({...n,y:n.y+2})));
+    assert.equal(await page.evaluate(()=>window.__draftWrites),1);
+    await page.click('#undo');
+    assert.deepEqual(await fresh(page),before);
+    assert.ok(await page.isDisabled('#undo'));
+  });
+
+  await t.test('held Shift+arrow moves by large steps and clamps cleanly in one undo step',async t=>{
+    const page=await pageFor(t,browser),before=await fresh(page);
+    await countDrafts(page);
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('ArrowRight');
+    assert.equal(await page.inputValue(prop('x')),'176');
+    for (let i=0;i<16;i++) await page.keyboard.down('ArrowRight');
+    assert.equal(await page.inputValue(prop('x')),'332');
+    await page.keyboard.up('ArrowRight'); await page.keyboard.up('Shift');
+    const after=await fresh(page);
+    assert.deepEqual(after.nodes,shifted(before,166));
+    assert.equal(await page.evaluate(()=>window.__draftWrites),1);
+    await page.click('#undo'); assert.deepEqual(await fresh(page),before);
+    await page.click('#redo'); assert.deepEqual(await fresh(page),after);
+  });
 });

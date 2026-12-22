@@ -1,12 +1,13 @@
-# Verification for 0.1.6
+# Verification for 0.1.7
 
-The 0.1.6 editor was checked locally on Windows with Node.js 24, Brave and Edge. The editor works offline.
+The 0.1.7 editor was checked locally on Windows with Node.js 24, Brave and Edge. The editor works offline.
 
 ## What ran
 
 - 39 Node tests covered the document model, draft storage and four code exporters. They included group movement, Unicode, undo and redo, invalid inputs, literal strings, event wiring, and exclusions for hidden controls.
-- 39 browser scenarios ran against the extracted portable ZIP and the source entry point. The tests block external HTTP requests. They exercised editing, grouping and visibility, file import and export, compiled React, web interactions, lens pixels, settings, search, confirmations and mobile controls. The palette test checks all 15 theme and accent combinations, keyboard focus, primary actions and unchanged artwork.
+- 43 browser scenarios ran against the extracted portable ZIP and the source entry point. The tests block external HTTP requests. They exercised editing, grouping and visibility, file import and export, compiled React, web interactions, lens pixels, settings, search, confirmations and mobile controls. The palette test checks all 15 theme and accent combinations, keyboard focus, primary actions and unchanged artwork.
 - Type sizing tests check that the Properties readout reflects the displayed size and that resizing a layer restores its requested type size. The HTML checks cover narrow controls at two viewport sizes, empty labels, percentage readouts and keyboard interaction.
+- Holding an arrow moves a group in a single undo step. Browser checks cover draft writes, repeated keys, cancellation, blur, separate taps and stopping at the artboard edge.
 - Layer search tests cover panel context, hidden and locked layers, selection from the keyboard, the mobile drawer, zoom bounds and unchanged draft and undo history.
 - Draft tests cover unreadable and unsupported data, simultaneous changes, stale confirmations, downloads, loss of storage access and locked child layers. The two-tab test deliberately makes two edits compete for the same draft. Other tests verify that a failed revision update keeps both copies available and that resetting a mismatched revision does not change the stored document. Older versions and tools that edit browser storage directly do not follow the same coordination protocol.
 - Alignment checks cover the six positions, odd dimensions, moving groups near an edge, locked and hidden layers, and switching between a panel and the artboard. Browser cases exercise keyboard focus, repeated alignment, undo, redo and saved coordinates. They check the resulting layer position in rendered HTML and React and in the exported XAML and AXAML text.

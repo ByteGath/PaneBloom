@@ -367,7 +367,16 @@
     const n=current();
     if (n) for(const key of ['x','y','w','h']) syncPaired(key,n[key]);
   }
-  // A continuous drag or typing session must take one undo step.
+  function syncLimits() {
+    const n=current();
+    if (!n) return;
+    const limits={w:doc().width-n.x,h:doc().height-n.y,x:doc().width-n.w,y:doc().height-n.h};
+    for (const [key,max] of Object.entries(limits)) {
+      const field=inspector.querySelector('[data-prop="'+key+'"]');
+      if (field) field.max=max;
+    }
+  }
+  // A continuous drag, arrow hold or typing session takes one undo step.
   function endEdit(cancel=false) {
     if (!transaction) return;
     const t=transaction;transaction=null;
@@ -377,7 +386,26 @@
       if (t.el.type==='checkbox') t.el.checked=v;
       else t.el.value=v;
     }
+    if (t.arrow) syncLimits();
     saveChange(t.before);
+  }
+  function finishNudge() {
+    if (transaction?.arrow) endEdit();
+  }
+  function nudge(n,key,event) {
+    // A cancelled or interrupted hold must not restart on the next repeat.
+    if (event.repeat && transaction?.arrow!==key) return;
+    if (!event.repeat) {
+      endEdit();
+      transaction={arrow:key,before:clone(doc())};
+    }
+    const step=event.shiftKey?prefs.jump:1;
+    const {x,y}=n;
+    P.move(doc(),n.id,x+(key==='arrowright'?step:key==='arrowleft'?-step:0),
+      y+(key==='arrowdown'?step:key==='arrowup'?-step:0));
+    if (x===n.x && y===n.y) return;
+    for (const layer of P.group(doc(),n.id)) refreshLayerData(layer);
+    syncGeometry();syncFrame();
   }
   function edit(e) {
     const el=e.target,key=el.dataset.prop;
@@ -437,14 +465,7 @@
       for (const field of inspector.querySelectorAll('[data-prop="radius"]')) field.max=P.radiusLimit(n);
       syncPaired('radius',n.radius);
     }
-    if (['width','height','w','h','x','y'].includes(e.target.dataset.prop)) {
-      const n=current();
-      if(n) {
-        for(const [key,max] of Object.entries({w:doc().width-n.x,h:doc().height-n.y,x:doc().width-n.w,y:doc().height-n.h})) {
-          inspector.querySelector('[data-prop="'+key+'"]').max=max;
-        }
-      }
-    }
+    if (['width','height','w','h','x','y'].includes(e.target.dataset.prop)) syncLimits();
   });
   inspector.addEventListener('focusout',()=>endEdit());
 
@@ -588,7 +609,9 @@
   document.addEventListener('pointerup',e=>finishDrag(false,e));
   document.addEventListener('pointercancel',e=>finishDrag(true,e));
   document.addEventListener('lostpointercapture',e=>finishDrag(true,e));
-  window.addEventListener('blur',()=>{space=false;finishDrag(true);syncButtons();});
+  document.addEventListener('pointerdown',finishNudge,true);
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) finishNudge();});
+  window.addEventListener('blur',()=>{space=false;finishNudge();finishDrag(true);syncButtons();});
   function toggleFlag(id,key) {
     change(d=>{
       const n=P.find(d,id);
@@ -875,11 +898,15 @@
   });
   document.addEventListener('keydown',e=>{
     const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+    // Repeats from an earlier arrow may arrive while a different arrow is down.
+    if (transaction?.arrow && key!==transaction.arrow && key!=='escape' && key!=='shift' &&
+        !(e.repeat && key.startsWith('arrow'))) finishNudge();
     if ($('preferences').open||e.isComposing) return;
     if (dialog.open) {
       if (e.key==='Enter' && e.target.id==='rename') actions['apply-rename']();
       return;
     }
+    if (key==='escape' && e.repeat) {e.preventDefault();return;}
     if (ctrl&&key===','&&!drag) {e.preventDefault();endEdit();settings();return;}
     if (!layerSearch.hidden && !drag && !ctrl && !e.altKey && !e.shiftKey &&
         (e.target===layerQuery || layers.contains(e.target)) && (key==='arrowup'||key==='arrowdown')) {
@@ -956,14 +983,14 @@
     else if (key==='?') help();
     else if (key==='delete'||key==='backspace') mutate('delete');
     else if (key==='['||key===']') mutate(key==='['?'back':'forward');
-    else if (key.startsWith('arrow') && n && !P.isLocked(doc(),n)) {
-      const px=e.shiftKey?prefs.jump:1;
-      change(d=>P.move(d,n.id,n.x+(key==='arrowright'?px:key==='arrowleft'?-px:0),
-        n.y+(key==='arrowdown'?px:key==='arrowup'?-px:0)));
-    } else return;
+    else if (key.startsWith('arrow') && n && !P.isLocked(doc(),n)) nudge(n,key,e);
+    else return;
     e.preventDefault();
   });
-  document.addEventListener('keyup',e=>{if(e.key===' '){space=false;syncButtons();}});
+  document.addEventListener('keyup',e=>{
+    if (transaction?.arrow===e.key.toLowerCase()) finishNudge();
+    if(e.key===' '){space=false;syncButtons();}
+  });
   new ResizeObserver(()=>{if(!matchMedia('(max-width:930px)').matches)drawer('');layout();}).observe(work);
   window.addEventListener('beforeunload',e=>{
     const changed=drag?.moved || (transaction && JSON.stringify(transaction.before)!==JSON.stringify(doc()));

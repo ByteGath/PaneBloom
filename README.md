@@ -36,6 +36,8 @@ Select a layer and look under **Properties → Layout**. The first three buttons
 
 A control inside a panel aligns to that panel. Moving a panel keeps its controls together and stops at the artboard boundary. The alignment buttons never resize a layer or change its text alignment. Undo works one move at a time.
 
+Use the arrow keys to move a selection by one pixel. Hold **Shift** for larger steps. Holding a key makes one undoable move, even if it repeats many times. Tap the key separately for individual steps. Press **Esc** before releasing it to cancel the move.
+
 ## Reuse a style
 
 1. Choose a layer, then click the eyedropper in **Properties** or press **Ctrl+Alt+C**.
@@ -86,7 +88,7 @@ The web exports include local interaction state. Toggle buttons can change label
 
 If a layer is too small for the selected font, **Properties → Typography** shows the size used to fit it. The saved design keeps your original setting. Enlarge the layer to restore it. Long labels can still end in an ellipsis. Allow extra width when the entire label needs to be readable across different fonts and platforms.
 
-## Scope of 0.1.6
+## Scope of 0.1.7
 
 - One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
 - The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.
