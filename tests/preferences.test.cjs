@@ -129,7 +129,7 @@ test('searchable preferences dialog and display scaling', {timeout: 60000}, asyn
     await p.check('#pref-remember');
     await p.check('#pref-wrap');
     await p.click('#close-preferences');
-    assert.equal(await p.getAttribute('#app','data-theme'),'harbor');
+    assert.equal(await p.getAttribute('html','data-theme'),'harbor');
     assert.equal(await p.locator('#workspace').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
     assert.equal(await p.getAttribute('#snap','aria-pressed'),'false');
     assert.ok(await p.locator('#measure').isHidden());
@@ -180,6 +180,73 @@ test('searchable preferences dialog and display scaling', {timeout: 60000}, asyn
     await openPrefs(p);
     await p.click('#display-defaults');
     assert.equal(await rawDoc(p),'not a valid design');
+  });
+  await t.test('editor and Settings share every palette without recoloring the design',async t=>{
+    const p=await pageFor(t,browser);
+    const before=await rawDoc(p);
+    const art=()=>p.evaluate(()=>['.pb-panel','.pb-btn'].map(selector=>{
+      const style=getComputedStyle(document.querySelector('#scene '+selector));
+      return [style.backgroundColor,style.borderColor,style.color];
+    }));
+    const originalArt=await art();
+    const settled=()=>p.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));
+    async function check(theme,accent) {
+      await settled();
+      const actual=await p.evaluate(()=>{
+        const bg=s=>getComputedStyle(document.querySelector(s)).backgroundColor;
+        return {
+          editor:bg('.top'), settings:bg('#preferences'), button:bg('#export'),
+          selected:bg('.ps-rail [aria-current="page"]'), layer:bg('.layer.selected'),
+          toggle:bg('#preferences input[type="checkbox"]:checked')
+        };
+      });
+      assert.equal(actual.editor,theme);
+      assert.equal(actual.settings,theme);
+      assert.equal(actual.button,accent);
+      assert.equal(actual.toggle,accent);
+      assert.equal(actual.selected,actual.layer);
+      assert.deepEqual(await art(),originalArt);
+      return actual.selected;
+    }
+    const graphite='rgb(27, 28, 32)',iris='rgb(192, 173, 255)';
+    await openPrefs(p);
+    const initialSelection=await check(graphite,iris);
+    await p.click('[data-category=appearance]');
+    await p.focus('#pref-theme');
+    await p.keyboard.press('Tab');
+    const focused=await p.locator('.ps-swatches :focus-visible').evaluate(el=>{
+      const css=getComputedStyle(el);
+      return {chip:el.dataset.chip,background:css.backgroundColor,outline:css.outlineColor,style:css.outlineStyle};
+    });
+    assert.equal(focused.chip,'iris');
+    assert.notEqual(focused.style,'none');
+    assert.notEqual(focused.outline,focused.background);
+    for(const [theme,tone] of Object.entries({graphite,harbor:'rgb(27, 41, 54)',ink:'rgb(14, 15, 18)'})) {
+      await p.selectOption('#pref-theme',theme);
+      for(const chip of ['iris','sky','gold','rose','mint']) {
+        const swatch=p.locator('[data-chip="'+chip+'"]');
+        await swatch.click();
+        const accent=await swatch.evaluate(n=>getComputedStyle(n).backgroundColor);
+        const selection=await check(tone,accent);
+        if(chip!=='iris') assert.notEqual(selection,initialSelection);
+      }
+    }
+    await p.reload();await openPrefs(p);
+    await check('rgb(14, 15, 18)','rgb(123, 220, 202)');
+    await p.click('#close-preferences');
+    const hoverColor=async selector=>{
+      await p.hover(selector);
+      await settled();
+      return p.locator(selector).evaluate(el=>getComputedStyle(el).backgroundColor);
+    };
+    const primary=await hoverColor('#export');
+    await p.click('#export');
+    assert.equal(await hoverColor('[data-do=download]'),primary);
+    await p.keyboard.press('Escape');
+    await openPrefs(p);
+    await p.click('#display-defaults');
+    await check(graphite,iris);
+    assert.equal(await rawDoc(p),before);
   });
   await t.test('mobile 390 view keeps scale 1 and fits dialog without overflow', async t => {
     const page = await pageFor(t, browser, 390, 844);

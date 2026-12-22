@@ -1,0 +1,54 @@
+name: "Bug report"
+description: "Tell us what went wrong in the editor, Preview or an export."
+labels:
+  - "bug"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the description of what happened is required. If possible, start with one of the built-in examples.
+
+        **Please use made-up values.** Design files and exports can contain the starting text of inputs.
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Affected target or area"
+      description: "Select all that apply."
+      multiple: true
+      options:
+        - "Editor canvas or layers"
+        - "Settings or templates"
+        - "Preview mode"
+        - "HTML export"
+        - "React export"
+        - "WPF XAML export"
+        - "Avalonia AXAML export"
+        - "Saving or opening a design (.panebloom.json)"
+        - "Not sure or something else"
+  - type: textarea
+    id: steps
+    attributes:
+      label: "How to reproduce"
+      description: "Which design did you start with? What did you click or change?"
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected outcome"
+      description: "Describe what you thought should happen."
+  - type: textarea
+    id: actual
+    attributes:
+      label: "Actual outcome"
+      description: "What happened? Include the exact error message if there was one."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: "Browser or target version"
+      placeholder: "For example, Chrome 151 on Windows or Avalonia 12"
+  - type: textarea
+    id: sample
+    attributes:
+      label: "Sample design, snippet, or screenshot"
+      description: "A screenshot or short excerpt of the design JSON or exported code can help."

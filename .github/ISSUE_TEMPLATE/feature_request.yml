@@ -1,0 +1,43 @@
+name: "Feature request"
+description: "Describe a design or workflow you want PaneBloom to support."
+labels:
+  - "enhancement"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A short example is enough. Please use made-up values in sketches, designs and screenshots.
+  - type: textarea
+    id: use_case
+    attributes:
+      label: "What you are trying to do"
+      description: "What are you building? Where did you get stuck?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "What would help"
+      description: "Share your idea for how PaneBloom could handle this, if you have one in mind."
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Affected target or area"
+      description: "Select all that apply."
+      multiple: true
+      options:
+        - "Editor canvas or layers"
+        - "Settings or templates"
+        - "Preview mode"
+        - "HTML export"
+        - "React export"
+        - "WPF XAML export"
+        - "Avalonia AXAML export"
+        - "Saving or opening a design (.panebloom.json)"
+        - "Documentation or examples"
+        - "Not sure or something else"
+  - type: textarea
+    id: extras
+    attributes:
+      label: "Workaround, sample, or screenshot"
+      description: "A sketch or a few words about how you handle this today can help."

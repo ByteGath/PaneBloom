@@ -29,8 +29,8 @@
     ['general','Confirmations','confirmReplace','Replace design','Ask before opening a file or template over a nonempty artboard.','switch'],
     ['general','Confirmations','confirmDelete','Delete panel','Ask before deleting a panel that contains other controls.','switch'],
 
-    ['appearance','Editor colors','theme','Theme','Set the editor background and tool panels. Artwork keeps its own colors.',{graphite:'Graphite',harbor:'Harbor',ink:'Ink'}],
-    ['appearance','Editor colors','accent','Accent','Used by selected layers, handles and primary actions.','swatches'],
+    ['appearance','Editor colors','theme','Theme','Update the editor and Settings together. Your design keeps its own colors.',{graphite:'Graphite',harbor:'Harbor',ink:'Ink'}],
+    ['appearance','Editor colors','accent','Accent','Use the same accent for selections, controls and primary actions.','swatches'],
     ['appearance','Canvas background','dots','Show dot grid','Display a grid around the artboard. It never appears in your export.','switch'],
     ['appearance','Canvas background','spacing','Grid spacing','Change the distance between dots.',['range',12,36,1,' px']],
     ['appearance','Motion','reduceMotion','Reduce motion','Disable hover and press animations in the editor and preview. Your system preference still applies.','switch'],
@@ -102,8 +102,11 @@
       const accent=accents[prefs.accent];
       app.style.setProperty('--ui-scale',scale);
       app.classList.toggle('roomy',innerWidth>930 && innerWidth/scale<885);
-      app.dataset.theme=prefs.theme;
-      for(const [k,v] of Object.entries({'--grid-step':prefs.spacing+'px','--accent':accent,'--focus':accent})) app.style.setProperty(k,v);
+      // Dialogs are siblings of the editor, so share one palette above both.
+      const root=document.documentElement;
+      root.dataset.theme=prefs.theme;
+      root.style.setProperty('--accent',accent);
+      app.style.setProperty('--grid-step',prefs.spacing+'px');
       app.classList.toggle('no-dots',!prefs.dots);
       app.classList.toggle('no-motion',prefs.reduceMotion);
       app.classList.toggle('no-size',!prefs.dimensions);

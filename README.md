@@ -6,24 +6,31 @@ PaneBloom is an offline, drag-and-drop UI builder. Design a control panel once, 
 
 Extract the whole ZIP and open `index.html` in Chrome or Edge. No account, server or installation required.
 
-![PaneBloom editing a studio mixer](docs/editor.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/editor.png">
+  <img src="docs/demo.gif" alt="A Voice chat switch is added to the mixer, tested in Preview and used in the exported HTML file offline.">
+</picture>
+
+[Watch the 22-second MP4](https://github.com/ByteGath/PaneBloom/raw/refs/heads/main/docs/demo.mp4) · [Still image](docs/editor.png) · [Report a bug](https://github.com/ByteGath/PaneBloom/issues/new?template=bug_report.yml) · [Suggest a feature](https://github.com/ByteGath/PaneBloom/issues/new?template=feature_request.yml) · [Contribute a fix](CONTRIBUTING.md)
 
 ## First run
 
-Start with the studio mixer. Keep the extracted folders together so the browser can find the editor scripts. For a single-file build you can move by itself, see [Development](#development).
+To follow the demo, open **Studio mixer** and remove **Monitor audio** from the layers list. The recording starts with that space free. Drag in a **Switch**, stretch it to match the sliders and set its label to **Voice chat**. Choose **Headphones** as its icon.
 
 1. Click the mixer panel and move **Lens**. Select a slider and edit its label or starting level.
 2. Drag a component onto the artboard. Drag the selection handles to resize it. Use the layers list to select, hide, lock or reorder an item.
 3. Press **P** to try the controls. **Esc** takes you back to the design. Preview values reset when you leave. The studio example never records audio or starts another app.
 4. Use **Save design** or **Ctrl+S** to keep an editable `.panebloom.json` file. Use **Export code** to get the finished view.
 
-The flower opens the template gallery. The project name opens the file menu. The three [sample designs](examples) use only synthetic content.
+The flower opens the template gallery. The project name opens the file menu. The three [sample designs](examples) use only synthetic content. For a single-file build you can move by itself, see [Development](#development).
 
 ## Settings
 
 ![General preferences with interface scale and design options](docs/settings.png)
 
-Open the gear or press **Ctrl+,**. Use **/** to search by setting or option. Automatic sizing keeps tools at 100% below 1,600 CSS pixels of window width, 90% from 1,600 and 85% from 2,200. Set a fixed size from 75–125% if you prefer. The canvas starts at actual size and shrinks when needed. Press **0** to fit the available space or **1** for 100%.
+Open the gear or press **Ctrl+,**. Use **/** to search by setting or option. The editor and Settings start with **Graphite** and **Iris**. Change either in **Appearance** and both update together. Your artwork and exports keep their own colors.
+
+Automatic sizing keeps tools at 100% below 1,600 CSS pixels of window width, 90% from 1,600 and 85% from 2,200. Set a fixed size from 75–125% if you prefer. The canvas starts at actual size and shrinks when needed. Press **0** to fit the available space or **1** for 100%.
 
 Appearance, keyboard steps, snapping, layer grouping and export preferences are local to the browser. Restoring settings leaves the design and saved draft alone. Press **?** in Design mode for shortcuts.
 
@@ -51,9 +58,11 @@ One draft is saved in browser storage when available and enabled. It can differ 
 
 Only open designs from sources you trust. Imported JSON is validated before replacing a project. Treat code and XAML from any other source as executable and review it before use.
 
-## Feedback
+## Contributing
 
-Does a control behave differently after export? [Open an issue](https://github.com/ByteGath/PaneBloom/issues/new) with the target framework, what you expected and a small example that reproduces it. Replace any private text with sample values before sharing a design.
+**Issues and pull requests are welcome.** If a control behaves differently after export, [report the difference](https://github.com/ByteGath/PaneBloom/issues/new?template=bug_report.yml). A short set of steps using one of the samples is enough. For a missing feature, [tell us what you want to build](https://github.com/ByteGath/PaneBloom/issues/new?template=feature_request.yml).
+
+Want to help? [Browse the issues](https://github.com/ByteGath/PaneBloom/issues) or [send a pull request](CONTRIBUTING.md). Small fixes, test cases, documentation and new examples all help. Please use made-up values in any files or screenshots you share.
 
 ## Development
 
