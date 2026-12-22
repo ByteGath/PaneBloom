@@ -1,12 +1,16 @@
 # PaneBloom
 
-Design a control panel, try it and export editable code for the browser or a desktop app. PaneBloom runs from a local HTML file. The editor needs no account, server, package installation or internet connection.
+PaneBloom is an offline, drag-and-drop UI builder. Design a control panel once, try its buttons and sliders, then export editable **HTML, React, WPF XAML or Avalonia AXAML**.
+
+**[Download ZIP](https://github.com/ByteGath/PaneBloom/archive/refs/heads/main.zip)** · [Example designs](examples) · [Export formats](#using-the-output) · [MIT license](LICENSE)
+
+Extract the whole ZIP and open `index.html` in Chrome or Edge. No account, server or installation required.
 
 ![PaneBloom editing a studio mixer](docs/editor.png)
 
 ## First run
 
-Open **PaneBloom.html** from the portable package, or open [index.html](index.html) directly from a source checkout in a recent Chrome or Edge browser. Keep the source folders together when using index.html. The single-file build travels on its own.
+Start with the studio mixer. Keep the extracted folders together so the browser can find the editor scripts. For a single-file build you can move by itself, see [Development](#development).
 
 1. Click the mixer panel and move **Lens**. Select a slider and edit its label or starting level.
 2. Drag a component onto the artboard. Drag the selection handles to resize it. Use the layers list to select, hide, lock or reorder an item.
@@ -46,6 +50,10 @@ The web exports include local interaction state. Toggle buttons can change label
 One draft is saved in browser storage when available and enabled. It can differ between browsers and file locations. Keep a design file before moving the editor or clearing browser data. Preview inputs stay in memory and are discarded when you leave Preview. Design values, including the starting text for an input, are part of exported code. Use sample values for demos.
 
 Only open designs from sources you trust. Imported JSON is validated before replacing a project. Treat code and XAML from any other source as executable and review it before use.
+
+## Feedback
+
+Does a control behave differently after export? [Open an issue](https://github.com/ByteGath/PaneBloom/issues/new) with the target framework, what you expected and a small example that reproduces it. Replace any private text with sample values before sharing a design.
 
 ## Development
 
