@@ -239,3 +239,20 @@ test('narrow WPF and Avalonia labels trim with ellipsis without wrapping or losi
     assert.equal(btnSingle['AutomationProperties.Name'], m.btnSingle);
   }
 });
+
+test('input icons survive a design round trip without changing the rendered field', () => {
+  const doc = PB.frame('Input and button', 500, 320, 'midnight');
+  doc.nodes.push(
+    node('input', 'field', {x: 16, y: 16, w: 240, h: 44, icon: 'none', text: '', altText: 'Search'}),
+    node('button', 'accept', {x: 16, y: 78, w: 160, h: 44, icon: 'mic', text: 'Apply'})
+  );
+  const plain = PB.parse(JSON.stringify(doc));
+  for (const icon of ['mic', 'record']) {
+    PB.find(doc, 'field').icon = icon;
+    const restored = PB.parse(JSON.stringify(doc));
+    assert.equal(PB.find(restored, 'field').icon, icon);
+    for (const format of FORMATS) {
+      assert.equal(PB.generate(restored, format), PB.generate(plain, format), format + ' shifted the input');
+    }
+  }
+});

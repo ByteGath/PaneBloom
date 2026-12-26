@@ -921,12 +921,9 @@
     const placeholder = toText(node.altText);
     const placeholderColor = hexWithAlpha(m.colorHex, 0.69, "#94A3B8");
     const a11y = toText(node.name) || placeholder || toText(node.text);
-    const iconSize = Math.round(clamp(m.size * 1.1, 14, 20, 16));
-    const iconMarkup = renderIconMarkup(node.icon, placeholderColor, iconSize, "wpf", level + 2, 0);
-    const padLeft = iconMarkup ? iconSize + 20 : 12;
     const lines = [
       `${pad}<Grid Canvas.Left="${num(m.x)}" Canvas.Top="${num(m.y)}" Width="${num(m.w)}" Height="${num(m.h)}">`,
-      `${pad}  <TextBox x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" CaretBrush="${m.fgBrush}" Background="${m.bgBrush}" BorderBrush="${m.borderBrush}" BorderThickness="${num(m.borderWidth)}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" Padding="${num(padLeft)},0,12,0" VerticalContentAlignment="Center" AutomationProperties.Name="${xamlAttr(a11y)}">`,
+      `${pad}  <TextBox x:Name="${name}" Text="${text}" Foreground="${m.fgBrush}" CaretBrush="${m.fgBrush}" Background="${m.bgBrush}" BorderBrush="${m.borderBrush}" BorderThickness="${num(m.borderWidth)}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" Padding="12,0,12,0" VerticalContentAlignment="Center" AutomationProperties.Name="${xamlAttr(a11y)}">`,
       `${pad}    <TextBox.Template>`,
       `${pad}      <ControlTemplate TargetType="TextBox">`,
       `${pad}        <Grid>`,
@@ -948,17 +945,9 @@
       `${pad}  </TextBox>`,
     ];
 
-    if (iconMarkup) {
-      lines.push(
-        `${pad}  <Border Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False">`
-      );
-      lines.push(iconMarkup);
-      lines.push(`${pad}  </Border>`);
-    }
-
     if (placeholder.length > 0) {
       lines.push(
-        `${pad}  <TextBlock Text="${xamlAttr(placeholder)}" Foreground="${placeholderColor}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" Margin="${num(padLeft)},0,12,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">`
+        `${pad}  <TextBlock Text="${xamlAttr(placeholder)}" Foreground="${placeholderColor}" FontSize="${num(m.size)}" FontWeight="${m.weight}" TextAlignment="${m.align}" Margin="12,0,12,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">`
       );
       lines.push(`${pad}    <TextBlock.Style>`);
       lines.push(`${pad}      <Style TargetType="TextBlock">`);
@@ -987,9 +976,6 @@
     const placeholder = toText(node.altText);
     const placeholderColor = hexWithAlpha(m.colorHex, 0.69, "#94A3B8");
     const a11y = toText(node.name) || placeholder || toText(node.text);
-    const iconSize = Math.round(clamp(m.size * 1.1, 14, 20, 16));
-    const iconMarkup = renderIconMarkup(node.icon, placeholderColor, iconSize, "avalonia", level + 2, 0);
-    const padLeft = iconMarkup ? iconSize + 20 : 12;
     const placeholderAttrs =
       placeholder.length > 0
         ? ` PlaceholderText="${xamlAttr(placeholder)}" PlaceholderForeground="${placeholderColor}"`
@@ -1008,7 +994,7 @@
       `x:Name="${name}" Text="${text}" MinHeight="0"${placeholderAttrs} Foreground="${m.fgBrush}" CaretBrush="${m.fgBrush}" ` +
       `Background="${m.bgBrush}" BorderBrush="${m.borderBrush}" BorderThickness="${num(m.borderWidth)}" ` +
       `CornerRadius="${num(m.radius)}" FontSize="${num(m.size)}" FontWeight="${m.weight}" ` +
-      `TextAlignment="${m.align}" Padding="${num(padLeft)},0,12,0" VerticalContentAlignment="Center" ` +
+      `TextAlignment="${m.align}" Padding="12,0,12,0" VerticalContentAlignment="Center" ` +
       `AutomationProperties.Name="${xamlAttr(a11y)}"`;
     if (placeholder.length > 0) {
       lines.push(`${pad}  <TextBox ${textBoxAttrs}>`);
@@ -1027,13 +1013,6 @@
       lines.push(`${pad}  </TextBox>`);
     } else {
       lines.push(`${pad}  <TextBox ${textBoxAttrs} />`);
-    }
-    if (iconMarkup) {
-      lines.push(
-        `${pad}  <Border Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False">`
-      );
-      lines.push(iconMarkup);
-      lines.push(`${pad}  </Border>`);
     }
     lines.push(`${pad}</Grid>`);
     return lines.join("\n");

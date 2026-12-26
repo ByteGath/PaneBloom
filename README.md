@@ -49,6 +49,8 @@ The style stays in this tab until you copy another style or reload. PaneBloom le
 
 ## Recover a local draft
 
+If the open design is no longer saved, PaneBloom asks the browser to warn before a tab closes or reloads. This includes edits made with local drafts off. Browsers can suppress that prompt. Use **Ctrl+S** to download an editable copy of important work.
+
 Click the save status at the bottom of Layers or open **Local draft** from the design menu. If autosave is paused, compare the canvas in this tab with the copy in browser storage.
 
 - **Save design file** downloads the current canvas. **Download copy** keeps a separate copy of the stored data, even when the editor cannot read it.
@@ -88,7 +90,7 @@ The web exports include local interaction state. Toggle buttons can change label
 
 If a layer is too small for the selected font, **Properties → Typography** shows the size used to fit it. The saved design keeps your original setting. Enlarge the layer to restore it. Long labels can still end in an ellipsis. Allow extra width when the entire label needs to be readable across different fonts and platforms.
 
-## Scope of 0.1.7
+## Scope of 0.1.8
 
 - One design surface, up to 100 layers, with panels, text, inputs, buttons, sliders and switches. A panel can group controls one level deep.
 - The canvas uses design pixels. Exports scale as a composition. They do not rearrange controls or introduce layout breakpoints.

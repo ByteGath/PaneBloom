@@ -1,8 +1,19 @@
-# Verification for 0.1.7
+# Verification
+
+## 0.1.8
+
+Tested on Windows with Node.js 24 and Chrome for Testing. The browser checks used separate temporary profiles with external page requests blocked.
+
+- All 40 Node tests passed. An imported text field with an icon value retains it in the saved design. Its HTML, React, WPF and Avalonia output matches an otherwise identical input with no icon.
+- The browser runner reported 51 passes for each of the source editor, the portable HTML file and the extracted ZIP. New cases check draft deletion before a storage event arrives, conflicting edits in two tabs followed by Undo, saving and reopening a design file, identical edits from another tab and unsaved edits with local drafts off. A page can request a warning, but the browser controls whether it shows the dialog.
+- WPF and Avalonia each rendered and exercised nine generated fixtures. The minimum-size inputs carried icon values. Both hosts checked the input padding and text editing. Native platform themes and font rendering can still vary.
+- These checks did not cover Safari, Firefox or physical touchscreens.
+
+## Earlier verification for 0.1.7
 
 The 0.1.7 editor was checked locally on Windows with Node.js 24, Brave and Edge. The editor works offline.
 
-## What ran
+### What ran
 
 - 39 Node tests covered the document model, draft storage and four code exporters. They included group movement, Unicode, undo and redo, invalid inputs, literal strings, event wiring, and exclusions for hidden controls.
 - 43 browser scenarios ran against the extracted portable ZIP and the source entry point. The tests block external HTTP requests. They exercised editing, grouping and visibility, file import and export, compiled React, web interactions, lens pixels, settings, search, confirmations and mobile controls. The palette test checks all 15 theme and accent combinations, keyboard focus, primary actions and unchanged artwork.
@@ -17,7 +28,7 @@ The 0.1.7 editor was checked locally on Windows with Node.js 24, Brave and Edge.
 - Nine fixtures ran through each of the two .NET 10 test hosts, WPF and Avalonia 12.2.2. They include example designs, a blank canvas, an empty-label toggle, text containing literal XAML-like expressions, a restyled panel, compact controls with long labels and minimum-size controls with oversized fonts. The hosts measure labels, icons and slider thumbs. They also check the space reserved for percentages and switches. They exercise control values and check the button’s active label. Both projects compiled without warnings.
 - The package script restricts the ZIP to the editor, original examples, getting-started notes and license. The single-file editor uses its own scripts, CSS, icons and artwork. No React runtime, .NET assemblies, browser executables, third-party UI source, fonts or Git metadata are included in the portable package.
 
-## What remains outside the checks
+### What remains outside the checks
 
 The native preview tests use a WPF render target and Avalonia Headless. A real application's theme, input handling and device scaling can affect the final appearance. No screen recorder was connected. The browser checks did not test Safari, Firefox or physical touch devices. A native window's background is not captured for refraction.
 

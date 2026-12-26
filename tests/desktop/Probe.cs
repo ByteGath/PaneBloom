@@ -80,7 +80,8 @@ internal static class Probe
                 case "input":
                     var t = inputs[k++];
                     string value = n.GetProperty("text").GetString()!;
-                    if ((t.Text ?? "") != value) Fail(n);
+                    // Input icons are hidden in Preview, even on imported designs.
+                    if ((t.Text ?? "") != value || t.Padding.Left != 12 || t.Padding.Right != 12) Fail(n);
                     t.Text = value + " edited";
                     if (t.Text != value + " edited") Fail(n);
                     t.Text = value;

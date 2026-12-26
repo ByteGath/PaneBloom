@@ -16,7 +16,8 @@
   let copiedStyle=null;
   const current=()=>P.find(doc(),selected);
 
-  let pendingSave=null, lastDownload='', lastSafe=JSON.stringify(doc());
+  const starter=drafts.initial?null:JSON.stringify(doc());
+  let pendingSave=null, lastDownload='', lastImport='';
   const {prefs,open:openPrefs,update:updateSetting}=P.createSettings(key=>{
     if (key==='canvas'||key==='reset') zoomFit();
     if (key==='autosave'||key==='reset') {
@@ -71,7 +72,6 @@
     }
   }
   async function storeDraft(confirmed) {
-    const body=JSON.stringify(doc());
     const task=drafts.save(doc(),confirmed);
     pendingSave=task;
     $('draft-options').setAttribute('aria-busy','true');
@@ -80,7 +80,6 @@
     },300);
     const result=await task;
     clearTimeout(spinner);
-    if (result?.kind==='saved') lastSafe=body;
     if (pendingSave!==task) return null;
     pendingSave=null;
     $('draft-options').removeAttribute('aria-busy');
@@ -147,10 +146,14 @@
     dialog.querySelector('.modal-actions [data-do="close"]').focus();
     $('proceed').onclick=()=>{dialog.close();proceed();};
   }
-  function swapDocument(next) {
+  function swapDocument(next,fromFile=false) {
+    const open=()=>{
+      openDocument(next);
+      if (fromFile) lastImport=JSON.stringify(next);
+    };
     if (prefs.confirmReplace && doc().nodes.length) {
-      confirmAction('Replace design?', 'Open “'+next.name+'” in place of “'+doc().name+'”? You can undo this while the editor stays open.', 'Replace', ()=>openDocument(next));
-    } else openDocument(next);
+      confirmAction('Replace design?', 'Open “'+next.name+'” in place of “'+doc().name+'”? You can undo this while the editor stays open.', 'Replace', open);
+    } else open();
   }
   function openDocument(next) {
     setLayerSearch(false);
@@ -806,7 +809,7 @@
       if (file.size>P.limits.maxFile) throw new Error('Choose a design file up to 512 KB.');
       const raw=await file.arrayBuffer();
       const parsed=P.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
-      swapDocument(parsed);
+      swapDocument(parsed,true);
     } catch(error) {message(error.message||'Could not open that design file.');}
   });
   function exportDialog() {
@@ -993,11 +996,14 @@
   });
   new ResizeObserver(()=>{if(!matchMedia('(max-width:930px)').matches)drawer('');layout();}).observe(work);
   window.addEventListener('beforeunload',e=>{
-    const changed=drag?.moved || (transaction && JSON.stringify(transaction.before)!==JSON.stringify(doc()));
     const body=JSON.stringify(doc());
-    const unsaved=prefs.autosave && ['changed','unreadable','outdated','uncertain','failed','blocked'].includes($('draft-options').dataset.state);
-    if (body===lastDownload) return;
-    if (!pendingSave && ((!changed && !unsaved) || body===lastSafe)) return;
+    if (body===lastDownload || body===lastImport) return;
+    // A different tab may have replaced the draft before its storage event
+    // arrives. A queued write can also change the stored copy after undo.
+    if (!pendingSave) {
+      const state=drafts.inspect(doc());
+      if (body===starter || state.kind==='saved' || (state.kind==='changed' && state.raw===body)) return;
+    }
     e.preventDefault();
     e.returnValue=true;
   });

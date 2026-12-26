@@ -59,6 +59,8 @@ test('searchable preferences dialog and display scaling', {timeout: 60000}, asyn
     assert.equal(await page.locator('#zoom').isVisible(), true);
     await openPrefs(page);
     for (const sel of ['[data-category="appearance"]', '[data-category="general"]']) assert.equal(await page.locator(sel).isVisible(), true);
+    await page.click('[data-category="about"]');
+    await page.locator('#preferences').getByText(require('../package.json').version, {exact:true}).waitFor();
     await page.click('[data-category="general"]');
     assert.equal(await page.locator('#use-auto').isChecked(), true);
     const size = page.locator('#interface-size');
@@ -418,6 +420,98 @@ test('draft safety and locked panel deletion', {timeout: 60000}, async t => {
     await second.waitForSelector('#dialog',{state:'hidden'});
     assert.equal(await second.inputValue('#inspector [data-prop=x]'),'167');
     assert.ok(await second.locator('#file-button').evaluate(el=>el===document.activeElement));
+  });
+
+  const warnsOnClose = p => p.evaluate(() => !dispatchEvent(new Event('beforeunload', {cancelable:true})));
+
+  await t.test('closing a tab checks the live draft even before a storage event', async t => {
+    const p = await pageFor(t, browser);
+    await rawDoc(p);
+    await p.click('[data-pick=panel]');
+    await p.keyboard.press('ArrowRight');
+    const saved = await rawDoc(p);
+    assert.equal(await warnsOnClose(p), false);
+    await p.evaluate(k => localStorage.removeItem(k), docKey);
+    assert.equal(await warnsOnClose(p), true);
+    await p.evaluate(([k, raw]) => localStorage.setItem(k, raw), [docKey, saved]);
+    assert.equal(await warnsOnClose(p), false);
+  });
+
+  await t.test('undo to a draft overwritten by a second tab still warns until downloaded', async t => {
+    const first = await pageFor(t, browser);
+    await rawDoc(first);
+    await first.click('[data-pick=panel]');
+    await first.keyboard.press('ArrowRight');
+    const original = await rawDoc(first);
+    const other = await first.context().newPage();
+    await other.goto(target);
+    await other.click('[data-pick=panel]');
+    await other.keyboard.press('ArrowDown');
+    const replacement = await rawDoc(other);
+    assert.notEqual(original, replacement);
+    assert.equal(await warnsOnClose(other), false);
+    assert.equal(await warnsOnClose(first), true);
+    await first.click('[data-pick=panel]');
+    await first.keyboard.press('ArrowRight');
+    await first.click('#undo');
+    assert.equal(await rawDoc(first), replacement);
+    assert.equal(await warnsOnClose(first), true);
+    const saved = await readDownload(first, () => first.keyboard.press('Control+s'));
+    assert.deepEqual(JSON.parse(saved.body), JSON.parse(original));
+    assert.equal(await warnsOnClose(first), false);
+  });
+
+  await t.test('edits made while local drafts are off stay protected until saved', async t => {
+    const p = await pageFor(t, browser);
+    const original = await rawDoc(p);
+    await openPrefs(p);
+    await p.uncheck('#pref-autosave');
+    await p.click('#close-preferences');
+    assert.equal(await warnsOnClose(p), false);
+    await p.click('[data-pick=panel]');
+    await p.keyboard.press('ArrowRight');
+    assert.equal(await rawDoc(p), original);
+    assert.equal(await warnsOnClose(p), true);
+    await p.click('#undo');
+    assert.equal(await warnsOnClose(p), false);
+  });
+
+  await t.test('an opened design has a file copy until edited with drafts off', async t => {
+    const p = await pageFor(t, browser);
+    const original = await rawDoc(p);
+    const imported = JSON.parse(original);
+    imported.name = 'Imported layout';
+    await openPrefs(p);
+    await p.uncheck('#pref-autosave');
+    await p.click('#close-preferences');
+    await p.setInputFiles('#open-file', {
+      name: 'layout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported))
+    });
+    await p.locator('#project-title', {hasText: 'Imported layout'}).waitFor();
+    assert.equal(await warnsOnClose(p), false);
+    await p.click('[data-pick=panel]');
+    await p.keyboard.press('ArrowRight');
+    assert.equal(await warnsOnClose(p), true);
+    await p.click('#undo');
+    assert.equal(await warnsOnClose(p), false);
+    assert.equal(await rawDoc(p), original);
+  });
+
+  await t.test('identical edits saved by another tab do not need an exit warning', async t => {
+    const p = await pageFor(t, browser);
+    await rawDoc(p);
+    const other = await p.context().newPage();
+    await other.goto(target);
+    await rawDoc(other);
+    for (const tab of [other, p]) {
+      await tab.click('[data-pick=panel]');
+      await tab.keyboard.press('ArrowRight');
+      await rawDoc(tab);
+      assert.equal(await warnsOnClose(tab), false);
+    }
+    await p.keyboard.press('ArrowDown');
+    await rawDoc(p);
+    assert.equal(await warnsOnClose(p), true);
   });
 
   await t.test('a queued edit and immediate undo warn before navigating away',async t=>{

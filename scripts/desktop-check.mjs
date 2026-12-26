@@ -56,7 +56,7 @@ for (const [i,type] of ['text','button','slider','switch','input'].entries()) {
     const id=type+size;
     minimum.nodes.push(P.newNode(type,id,{
       x:12+j*144,y:18+i*60,w,h,size,weight:700,radius:8,
-      icon:type==='input'?'none':j?'gamepad':'mic',value:j?100:0,
+      icon:j?'gamepad':'mic',value:j?100:0,
       text:'Monitor '+id+' over headphones',on:j===1,altText:'Stop '+id
     }));
   }
